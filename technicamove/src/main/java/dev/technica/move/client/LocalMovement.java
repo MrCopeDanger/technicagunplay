@@ -48,6 +48,8 @@ public final class LocalMovement {
     /** Repeats of a held sprint key since the last step. Vanilla counts them as clicks. */
     private static int sprintKeyRepeats;
     private static boolean sprintKeyWasDown, wasSprinting;
+    /** Attack or use went down since the last step. A quick click is over before the key's state can show it. */
+    private static boolean clicked;
     private static LocalPlayer owner;
 
     // Input as asked for this tick, without vanilla's sneak and item-use slowdown.
@@ -142,8 +144,18 @@ public final class LocalMovement {
     }
 
     static void onKey(InputEvent.Key event) {
-        if (event.getAction() == GLFW.GLFW_REPEAT
-                && Minecraft.getInstance().options.keySprint.matches(event.getKey(), event.getScanCode())) sprintKeyRepeats++;
+        Options options = Minecraft.getInstance().options;
+        int key = event.getKey(), scan = event.getScanCode();
+        if (event.getAction() == GLFW.GLFW_REPEAT && options.keySprint.matches(key, scan)) sprintKeyRepeats++;
+        if (event.getAction() == GLFW.GLFW_PRESS && (options.keyAttack.matches(key, scan) || options.keyUse.matches(key, scan)))
+            clicked = true;
+    }
+
+    static void onMouse(InputEvent.MouseButton.Pre event) {
+        Options options = Minecraft.getInstance().options;
+        if (event.getAction() == GLFW.GLFW_PRESS
+                && (options.keyAttack.matchesMouse(event.getButton()) || options.keyUse.matchesMouse(event.getButton())))
+            clicked = true;
     }
 
     /** Pressing sprint while already sprinting starts it; anything that gets in the way of running ends it. */
@@ -153,10 +165,11 @@ public final class LocalMovement {
         int presses = -sprintKeyRepeats;
         while (options.keySprint.consumeClick()) presses++;
         sprintKeyRepeats = 0;
+        boolean using = clicked || player.isUsingItem() || options.keyUse.isDown() || options.keyAttack.isDown();
+        clicked = false;
 
         // The sprint must be older than this press: the press that starts a sprint is not the second one.
-        boolean running = canRun && player.isSprinting() && wasSprinting && !crouchHeld
-                && !player.isUsingItem() && !options.keyUse.isDown() && !options.keyAttack.isDown()
+        boolean running = canRun && player.isSprinting() && wasSprinting && !crouchHeld && !using
                 && !(player.horizontalCollision && !player.minorHorizontalCollision);
         wasSprinting = player.isSprinting();
         if (!running) {

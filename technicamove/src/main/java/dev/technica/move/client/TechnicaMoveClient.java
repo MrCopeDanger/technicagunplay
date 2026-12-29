@@ -63,6 +63,8 @@ public final class TechnicaMoveClient {
         // Last, so input changes by other mods are already in.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LocalMovement::onInput);
         NeoForge.EVENT_BUS.addListener(LocalMovement::onKey);
+        // Even when a gun mod takes the click for itself.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, LocalMovement::onMouse);
         NeoForge.EVENT_BUS.addListener(LocalMovement::onPlayerTickEnd);
         NeoForge.EVENT_BUS.addListener(MoveVisuals::onClientTick);
         NeoForge.EVENT_BUS.addListener(MoveVisuals::onFov);
