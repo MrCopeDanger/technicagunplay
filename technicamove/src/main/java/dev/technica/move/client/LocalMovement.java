@@ -108,6 +108,7 @@ public final class LocalMovement {
             player.setData(MoveAttachments.SNAPSHOT, before.withFallbackAiming(fallbackAiming));
         }
 
+        int chainBefore = STATE.chainCount;
         MoveResult result = MovementEngine.step(STATE, new MoveInput(
                 velocity, wishDir, facing, sprintSpeed,
                 player.isSprinting(), crouchPressed, crouchHeld || toggledSlide,
@@ -116,7 +117,7 @@ public final class LocalMovement {
 
         apply(player, result, facing, tuning, canMove);
         publish(player, before);
-        fireEvents(player, result);
+        fireEvents(player, result, chainBefore);
     }
 
     private static void apply(LocalPlayer player, MoveResult result, Vec2d facing, MovementTuning tuning, boolean canMove) {
@@ -156,11 +157,11 @@ public final class LocalMovement {
         MoveNetwork.sendState(now.phase(), now.chainCount(), now.fallbackAiming());
     }
 
-    private static void fireEvents(LocalPlayer player, MoveResult result) {
+    private static void fireEvents(LocalPlayer player, MoveResult result, int chainBefore) {
         for (MoveResult.Signal signal : result.signals()) {
             MovementEvent event = switch (signal) {
                 case SLIDE_START -> new MovementEvent.SlideStart(player, STATE.chainCount);
-                case SLIDE_END -> new MovementEvent.SlideEnd(player, STATE.chainCount);
+                case SLIDE_END -> new MovementEvent.SlideEnd(player, chainBefore);
                 case CHAIN -> new MovementEvent.Chain(player, STATE.chainCount);
                 case DIVE -> new MovementEvent.Dive(player);
                 case PRONE_START, PRONE_END -> null;
@@ -210,14 +211,22 @@ public final class LocalMovement {
 
     /**
      * Drop of the ground along the velocity, blocks per block. Looks one and two blocks ahead and takes the gentler of
-     * the two, so a single ledge or a cliff is not a slope but stairs and slab ramps are.
+     * the two, so a single ledge or a cliff is not a slope but stairs and slab ramps are. A slide hops off every step
+     * on its way down, so in the air it measures from the ground below.
      */
     private static double downhill(LocalPlayer player, Vec2d velocity) {
-        if (!player.onGround() || velocity.length() < 0.05) return 0;
+        if (velocity.length() < 0.05) return 0;
+        double ground = player.getY();
+        if (!player.onGround()) {
+            if (STATE.phase != MovePhase.SLIDE) return 0;
+            double height = dropAt(player, ground, Vec2d.ZERO);
+            if (Double.isNaN(height)) return 0;
+            ground -= height;
+        }
         Vec2d dir = velocity.normalized();
-        double first = dropAt(player, player.getY(), dir);
+        double first = dropAt(player, ground, dir);
         if (Double.isNaN(first) || first == 0) return 0;
-        double second = dropAt(player, player.getY() - first, dir.scale(2));
+        double second = dropAt(player, ground - first, dir.scale(2));
         if (Double.isNaN(second) || first * second <= 0) return 0;
         return Math.abs(first) < Math.abs(second) ? first : second;
     }
