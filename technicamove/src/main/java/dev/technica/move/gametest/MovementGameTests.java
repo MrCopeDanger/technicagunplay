@@ -8,17 +8,21 @@ import dev.technica.move.config.MoveConfig;
 import dev.technica.move.movement.Lean;
 import dev.technica.move.movement.MovementTuning;
 import dev.technica.move.movement.PoseController;
+import dev.technica.move.movement.SprintSpeed;
 import dev.technica.move.server.ServerMovement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
 
 /** Run with ./gradlew :technicamove:runGameTestServer. The arena is 7x5x7 with a stone floor; its top is y 2 in test coordinates. */
 @GameTestHolder(TechnicaMove.ID)
@@ -122,7 +126,7 @@ public final class MovementGameTests {
 
     /** The first corrected state raises the epoch, so the test finds the current one by trying. */
     private static void report(ServerPlayer p, MovePhase phase) {
-        for (int epoch = 0; epoch < 8; epoch++) ServerMovement.receive(p, epoch, phase, 0, false, 0);
+        for (int epoch = 0; epoch < 8; epoch++) ServerMovement.receive(p, epoch, phase, 0, false, 0, false);
     }
 
     @GameTest(template = ARENA)
@@ -174,6 +178,134 @@ public final class MovementGameTests {
             h.assertTrue(MovementApi.get(p).phase() == expected, "phase is " + MovementApi.get(p).phase());
             done(h, p);
         });
+    }
+
+    // Sprint speed and tac sprint
+
+    private static final double WALK = 0.1, SPRINT = 0.13;
+
+    /** Settings are global and tests run together, so nothing else may run between set and reset. */
+    @GameTest(template = ARENA)
+    public static void sprintSpeedScalesOnlyTheSprint(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        try {
+            attribute(h, p, WALK, "walking");
+            // Not through the file: its watcher would apply the change again later, in the middle of other tests.
+            double[] values = MoveConfig.toArray(MoveConfig.tuning());
+            values[List.copyOf(MoveConfig.settings()).indexOf("sprintSpeed")] = 1.5;
+            MoveConfig.setRemote(MoveConfig.fromArray(values));
+            attribute(h, p, WALK, "walking at 1.5");
+            near(h, SprintSpeed.attribute(p), SPRINT * 1.5, "sprint speed while walking");
+            p.setSprinting(true);
+            SprintSpeed.apply(p);
+            attribute(h, p, SPRINT * 1.5, "sprinting at 1.5");
+            near(h, SprintSpeed.attribute(p), SPRINT * 1.5, "sprint speed while sprinting");
+            claimTac(h, p);
+            attribute(h, p, SPRINT * 1.5 * MoveConfig.tuning().tacSprintSpeed(), "tac sprint at 1.5");
+            near(h, SprintSpeed.attribute(p), SPRINT * 1.5, "sprint speed in a tac sprint");
+            p.setSprinting(false);
+            SprintSpeed.apply(p);
+            attribute(h, p, WALK, "walking again");
+        } finally {
+            MoveConfig.setRemote(null);
+        }
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA)
+    public static void disablingRemovesTheModifier(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        p.setSprinting(true);
+        claimTac(h, p);
+        h.assertTrue(p.getAttribute(Attributes.MOVEMENT_SPEED).hasModifier(SprintSpeed.ID), "no modifier in a tac sprint");
+        h.assertFalse(p.getAttributes().save().toString().contains(SprintSpeed.ID.toString()), "the modifier would be saved");
+        MovementApi.setEnabled(p, false);
+        h.assertFalse(p.getAttribute(Attributes.MOVEMENT_SPEED).hasModifier(SprintSpeed.ID), "modifier left behind");
+        attribute(h, p, SPRINT, "vanilla sprint");
+        refuseTac(h, p, "tac sprint while disabled");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA)
+    public static void refusesTacSprintWithoutSprinting(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        refuseTac(h, p, "tac sprint while walking");
+        p.setSprinting(true);
+        claimTac(h, p);
+        p.setSprinting(false);
+        h.runAfterDelay(10, () -> {
+            h.assertFalse(MovementApi.get(p).tacSprint(), "still a tac sprint after the sprint");
+            done(h, p);
+        });
+    }
+
+    /** A client that never lets go is stopped, and asking again at once does not help. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void endlessTacSprintRefused(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        p.setSprinting(true);
+        claimTac(h, p);
+        int ticks = MoveConfig.tuning().tacSprintTicks();
+        h.runAfterDelay(ticks, () -> h.assertTrue(MovementApi.get(p).tacSprint(), "stopped too early"));
+        h.runAfterDelay(ticks + 14, () -> {
+            h.assertFalse(MovementApi.get(p).tacSprint(), "still running");
+            attribute(h, p, SPRINT, "normal sprint");
+            refuseTac(h, p, "started again without a charge");
+        });
+        h.runAfterDelay(ticks + 14 + MoveConfig.tuning().tacSprintRechargeTicks(), () -> {
+            claimTac(h, p);
+            done(h, p);
+        });
+    }
+
+    /** Runs at tac speed for the whole charge, then slides out of it at the cap. No correction means the epoch stays. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void honestTacSprintIsNotCorrected(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        Vec3 start = p.position();
+        int ticks = MoveConfig.tuning().tacSprintTicks();
+        int[] epoch = {-1};
+        p.setSprinting(true);
+        h.runAfterDelay(30, () -> epoch[0] = claimTac(h, p));
+        double tac = 0.2806 * MoveConfig.tuning().tacSprintSpeed(), slide = 0.2806 * MoveConfig.tuning().maxHorizontalSpeed();
+        for (int i = 0; i < ticks + 15; i++) {
+            Vec3 to = start.add(i % 2 == 0 ? (i < ticks ? tac : slide) : 0, 0, 0);
+            h.runAfterDelay(31 + i, () -> p.setPos(to));
+        }
+        h.runAfterDelay(30 + ticks, () -> {
+            h.assertTrue(MovementApi.get(p).tacSprint(), "tac sprint ended by the server");
+            ServerMovement.receive(p, epoch[0], MovePhase.SLIDE, 0, false, 0, false);
+            h.assertTrue(MovementApi.get(p).phase() == MovePhase.SLIDE, "slide refused");
+        });
+        h.runAfterDelay(30 + ticks + 14, () -> {
+            h.assertTrue(MovementApi.get(p).phase() == MovePhase.SLIDE, "slide corrected");
+            done(h, p);
+        });
+    }
+
+    /** Reports a tac sprint with the right epoch, found by trying. Every refusal raises it, so the limit is generous. */
+    private static int claimTac(GameTestHelper h, ServerPlayer p) {
+        for (int epoch = 0; epoch < 64; epoch++) {
+            ServerMovement.receive(p, epoch, MovementApi.get(p).phase(), 0, false, 0, true);
+            if (MovementApi.get(p).tacSprint()) return epoch;
+        }
+        h.fail("honest tac sprint refused");
+        return -1;
+    }
+
+    private static void refuseTac(GameTestHelper h, ServerPlayer p, String what) {
+        for (int epoch = 0; epoch < 8; epoch++) {
+            ServerMovement.receive(p, epoch, MovementApi.get(p).phase(), 0, false, 0, true);
+            h.assertFalse(MovementApi.get(p).tacSprint(), what);
+        }
+    }
+
+    private static void attribute(GameTestHelper h, ServerPlayer p, double expected, String what) {
+        near(h, p.getAttributeValue(Attributes.MOVEMENT_SPEED), expected, what);
+    }
+
+    private static void near(GameTestHelper h, double value, double expected, String what) {
+        h.assertTrue(Math.abs(value - expected) < 1.0E-6, what + ": " + value + ", expected " + expected);
     }
 
     @SuppressWarnings("removal")

@@ -13,9 +13,12 @@ import dev.technica.move.movement.MovementEngine;
 import dev.technica.move.movement.MovementState;
 import dev.technica.move.movement.MovementTuning;
 import dev.technica.move.movement.PoseController;
+import dev.technica.move.movement.SprintSpeed;
+import dev.technica.move.movement.TacSprint;
 import dev.technica.move.movement.Vec2d;
 import dev.technica.move.network.MoveNetwork;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -24,9 +27,11 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.lwjgl.glfw.GLFW;
 
 /** Runs the movement engine for the local player and applies what it says. */
 public final class LocalMovement {
@@ -35,11 +40,16 @@ public final class LocalMovement {
      * so 0.13 (sprinting) gives 0.2806.
      */
     private static final double SPEED_TO_BLOCKS = 0.98 / (1 - 0.6 * 0.91);
-    private static final double SPRINT_BONUS = 1.3;
     /** Smaller velocity changes between two ticks are noise, not a hit or an explosion. */
     private static final double PUSH_THRESHOLD = 0.02;
 
     private static final MovementState STATE = new MovementState();
+    private static final TacSprint TAC_SPRINT = new TacSprint(0);
+    /** Repeats of a held sprint key since the last step. Vanilla counts them as clicks. */
+    private static int sprintKeyRepeats;
+    private static boolean sprintKeyWasDown, wasSprinting;
+    /** Attack or use went down since the last step. A quick click is over before the key's state can show it. */
+    private static boolean clicked;
     private static LocalPlayer owner;
 
     // Input as asked for this tick, without vanilla's sneak and item-use slowdown.
@@ -55,6 +65,7 @@ public final class LocalMovement {
     private static double sprintSpeed = 0.2806;
 
     static MovementState state() { return STATE; }
+    static TacSprint tacSprint() { return TAC_SPRINT; }
     static Vec2d velocity() { return realVelocity; }
     static double sprintSpeed() { return sprintSpeed; }
 
@@ -93,8 +104,7 @@ public final class LocalMovement {
         Vec2d wish = new Vec2d(left * cos - forward * sin, forward * cos + left * sin);
         wishDir = wish.length() > 1 ? wish.normalized() : wish;
         Vec2d facing = new Vec2d(-sin, cos);
-        double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED) * SPEED_TO_BLOCKS;
-        sprintSpeed = player.isSprinting() ? speed : speed * SPRINT_BONUS;
+        sprintSpeed = SprintSpeed.attribute(player) * SPEED_TO_BLOCKS;
 
         Vec2d velocity = currentVelocity(player);
         boolean toggledSlide = STATE.phase == MovePhase.SLIDE && !crouchPressed
@@ -126,8 +136,50 @@ public final class LocalMovement {
             Vec3 v = player.getDeltaMovement();
             player.setDeltaMovement(v.x, Math.min(v.y, -downhill * result.horizontal().length() - 0.1), v.z);
         }
+        tacSprint(player, tuning, canMove && !aiming && phaseBefore == MovePhase.NONE && STATE.phase == MovePhase.NONE
+                && TacSprint.forward(wishDir, facing));
         publish(player, before, aiming && canMove ? TechnicaMoveClient.leanInput() : 0);
+        SprintSpeed.apply(player); // travel comes next and uses it
         fireEvents(player, result, chainBefore);
+    }
+
+    static void onKey(InputEvent.Key event) {
+        Options options = Minecraft.getInstance().options;
+        int key = event.getKey(), scan = event.getScanCode();
+        if (event.getAction() == GLFW.GLFW_REPEAT && options.keySprint.matches(key, scan)) sprintKeyRepeats++;
+        if (event.getAction() == GLFW.GLFW_PRESS && (options.keyAttack.matches(key, scan) || options.keyUse.matches(key, scan)))
+            clicked = true;
+    }
+
+    static void onMouse(InputEvent.MouseButton.Pre event) {
+        Options options = Minecraft.getInstance().options;
+        if (event.getAction() == GLFW.GLFW_PRESS
+                && (options.keyAttack.matchesMouse(event.getButton()) || options.keyUse.matchesMouse(event.getButton())))
+            clicked = true;
+    }
+
+    /** Pressing sprint while already sprinting starts it; anything that gets in the way of running ends it. */
+    private static void tacSprint(LocalPlayer player, MovementTuning tuning, boolean canRun) {
+        Options options = Minecraft.getInstance().options;
+        // Clicks and not the key's state: with "toggle sprint", ours or Controlify's, a press may also switch it off.
+        int presses = -sprintKeyRepeats;
+        while (options.keySprint.consumeClick()) presses++;
+        sprintKeyRepeats = 0;
+        boolean using = clicked || player.isUsingItem() || options.keyUse.isDown() || options.keyAttack.isDown();
+        clicked = false;
+
+        // The sprint must be older than this press: the press that starts a sprint is not the second one.
+        boolean running = canRun && player.isSprinting() && wasSprinting && !crouchHeld && !using
+                && !(player.horizontalCollision && !player.minorHorizontalCollision);
+        wasSprinting = player.isSprinting();
+        if (!running) {
+            TAC_SPRINT.stop();
+        } else if (presses > 0 && !TAC_SPRINT.active() && TAC_SPRINT.start(tuning)
+                && sprintKeyWasDown && !options.keySprint.isDown()) {
+            options.keySprint.setDown(true); // the press switched a toggled sprint off: switch it on again
+        }
+        TAC_SPRINT.tick(tuning);
+        sprintKeyWasDown = options.keySprint.isDown();
     }
 
     private static void apply(LocalPlayer player, MoveResult result, Vec2d facing, MovementTuning tuning, boolean canMove) {
@@ -160,11 +212,12 @@ public final class LocalMovement {
 
     /** Writes the engine state to the attachment and tells the server if anything changed. */
     private static void publish(LocalPlayer player, MovementSnapshot before, int lean) {
-        MovementSnapshot now = MovementApi.get(player).withPhase(STATE.phase, STATE.chainCount).withLean(lean);
+        MovementSnapshot now = MovementApi.get(player).withPhase(STATE.phase, STATE.chainCount).withLean(lean)
+                .withTacSprint(TAC_SPRINT.active());
         if (now.equals(before)) return;
         player.setData(MoveAttachments.SNAPSHOT, now);
         PoseController.apply(player);
-        MoveNetwork.sendState(now.phase(), now.chainCount(), now.fallbackAiming(), now.lean());
+        MoveNetwork.sendState(now.phase(), now.chainCount(), now.fallbackAiming(), now.lean(), now.tacSprint());
     }
 
     private static void fireEvents(LocalPlayer player, MoveResult result, int chainBefore) {
@@ -187,7 +240,8 @@ public final class LocalMovement {
         } else {
             // Dead, asleep or not ticking: vanilla skipped the input step, so no move may carry over.
             realVelocity = Vec2d.ZERO;
-            if (STATE.phase != MovePhase.NONE) {
+            if (STATE.phase != MovePhase.NONE || TAC_SPRINT.active()) {
+                TAC_SPRINT.stop();
                 MovementSnapshot before = MovementApi.get(player);
                 STATE.reset();
                 publish(player, before, 0);
@@ -254,6 +308,7 @@ public final class LocalMovement {
 
     /** The server overruled us: rejected move, movement switched on or off, login or respawn. */
     static void onCorrection(MovementSnapshot snapshot) {
+        if (!snapshot.tacSprint()) TAC_SPRINT.stop();
         if (STATE.phase == snapshot.phase()) return;
         STATE.reset();
         STATE.phase = snapshot.phase();
@@ -265,6 +320,8 @@ public final class LocalMovement {
         // New world, respawn or dimension change.
         owner = player;
         STATE.reset();
+        TAC_SPRINT.reset();
+        wasSprinting = false;
         realVelocity = wishDir = Vec2d.ZERO;
         motionAtTickEnd = Vec3.ZERO;
         steppedThisTick = false;

@@ -1,5 +1,6 @@
 package dev.technica.move.server;
 
+import dev.technica.move.movement.TacSprint;
 import net.minecraft.world.phys.Vec3;
 
 /** What the server remembers about one player's recent motion. */
@@ -19,6 +20,10 @@ final class Tracker {
     int grace;
     /** The push is still carrying the player through the air. */
     boolean pushed;
+    /** The server's own count of the player's tac sprint, which may be off by some lag. */
+    final TacSprint tacSprint = new TacSprint(10);
+    /** Ticks in a row in which the client claimed a tac sprint without sprinting. */
+    int notSprinting;
     int ticksSinceAirborne = 1000;
     int phaseTicks;
     double sprintSpeed;

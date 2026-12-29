@@ -3,7 +3,7 @@ package dev.technica.move.config;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.toml.TomlParser;
 import dev.technica.move.movement.MovementTuning;
-import dev.technica.move.network.MoveNetwork;
+import dev.technica.move.server.ServerMovement;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -48,8 +48,7 @@ public final class MoveConfig {
         num("maxHorizontalSpeed", 1, 5, "Speed cap. No boost goes past it");
         num("sidewaysSprintMultiplier", 0.1, 1.5, "Sprint speed when moving sideways");
         num("backwardSprintMultiplier", 0.1, 1.5, "Sprint speed when moving backward");
-        VALUES.put("slopeBonus", BUILDER.comment("Downhill slides gain speed, up to the cap")
-                .define("slopeBonus", MovementTuning.DEFAULT.slopeBonus()));
+        bool("slopeBonus", MovementTuning.DEFAULT.slopeBonus(), "Downhill slides gain speed, up to the cap");
         num("slopeAccel", 0, 0.5, "Speed gained per tick on a one block per block slope");
         num("slideBufferTicks", 0, 20, "How long a slide press waits on the ground. Pressed in the air it waits for the landing");
         num("slideMinStartSpeed", 0, 2, "Slowest speed that can start a slide");
@@ -66,6 +65,11 @@ public final class MoveConfig {
         num("diveDrag", 0.5, 1, "Part of the speed KEPT every tick in the air during a dive. 1 loses none");
         num("proneCrawlSpeed", 0, 1, "Crawling speed while prone");
         num("leanDistance", 0, 0.6, "How far a peek moves your view and shots sideways, blocks");
+        num("sprintSpeed", 0.5, 3, "Sprint speed, as a multiple of vanilla's. Slides, dives and the speed cap scale with it, walking does not");
+        bool("tacSprintEnabled", MovementTuning.DEFAULT.tacSprintEnabled(), "Tac sprint: press sprint again while sprinting to run faster for a short time");
+        num("tacSprintSpeed", 1, 3, "Speed of a tac sprint");
+        num("tacSprintTicks", 1, 1200, "Longest tac sprint, from a full charge");
+        num("tacSprintRechargeTicks", 1, 6000, "Time to recharge an empty tac sprint. After a shorter one it takes less");
         int i = 0;
         for (String name : VALUES.keySet())
             if (i >= FIELDS.length || !FIELDS[i++].getName().equals(name))
@@ -112,7 +116,7 @@ public final class MoveConfig {
         if (next.equals(local)) return;
         local = next;
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server != null) server.execute(() -> MoveNetwork.broadcastTuning(server));
+        if (server != null) server.execute(() -> ServerMovement.tuningChanged(server));
     }
 
     // Commands
@@ -220,6 +224,11 @@ public final class MoveConfig {
 
     private static double toDouble(Object value) {
         return value instanceof Boolean b ? (b ? 1 : 0) : ((Number) value).doubleValue();
+    }
+
+    private static void bool(String name, boolean fallback, String comment) {
+        COMMENTS.put(name, comment);
+        VALUES.put(name, BUILDER.comment(comment).define(name, fallback));
     }
 
     private static void num(String name, double min, double max, String comment) {
