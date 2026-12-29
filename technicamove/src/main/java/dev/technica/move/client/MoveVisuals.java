@@ -3,6 +3,7 @@ package dev.technica.move.client;
 import dev.technica.move.api.MovePhase;
 import dev.technica.move.api.MovementApi;
 import dev.technica.move.movement.Lean;
+import dev.technica.move.movement.SprintSpeed;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -14,6 +15,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -26,6 +29,7 @@ import java.util.WeakHashMap;
 /** What a slide or dive looks and sounds like, for every player, from their synced snapshot. */
 public final class MoveVisuals {
     private static final float SLIDE_FOV = 0.06F;
+    private static final float TAC_SPRINT_FOV = 0.06F;
     private static final float SLIDE_ROLL_DEGREES = 2.5F;
     /** Camera roll per block of peek. */
     private static final float LEAN_ROLL_DEGREES = 18;
@@ -34,7 +38,7 @@ public final class MoveVisuals {
 
     private static final class Anim {
         MovePhase phase = MovePhase.NONE;
-        float slide, slideOld, dive, diveOld;
+        float slide, slideOld, dive, diveOld, tacSprint;
 
         float slide(float partial) { return Mth.lerp(partial, slideOld, slide); }
         float dive(float partial) { return Mth.lerp(partial, diveOld, dive); }
@@ -57,6 +61,7 @@ public final class MoveVisuals {
             a.diveOld = a.dive;
             a.slide = approach(a.slide, phase == MovePhase.SLIDE);
             a.dive = approach(a.dive, phase == MovePhase.DIVE || phase == MovePhase.PRONE);
+            a.tacSprint = approach(a.tacSprint, MovementApi.get(player).tacSprint());
             if (phase == MovePhase.SLIDE) {
                 if (a.phase != MovePhase.SLIDE) scrape(player);
                 dust(player);
@@ -95,8 +100,18 @@ public final class MoveVisuals {
     }
 
     static void onFov(ComputeFovModifierEvent event) {
-        Anim a = event.getPlayer() instanceof AbstractClientPlayer p ? ANIMS.get(p) : null;
-        if (a != null && a.slide > 0) event.setNewFovModifier(event.getNewFovModifier() + SLIDE_FOV * a.slide * effectScale());
+        Player player = event.getPlayer();
+        float change = 0;
+        double ours = SprintSpeed.factor(player);
+        float walking = player.getAbilities().getWalkingSpeed();
+        if (ours != 1 && walking > 0) {
+            // Vanilla widens the view with the speed attribute. Leave our own part out: a sprint looks like a sprint.
+            double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED) / walking;
+            change = event.getFovModifier() * (float) ((speed / ours + 1) / (speed + 1) - 1);
+        }
+        Anim a = player instanceof AbstractClientPlayer p ? ANIMS.get(p) : null;
+        if (a != null) change += SLIDE_FOV * a.slide + TAC_SPRINT_FOV * a.tacSprint;
+        if (change != 0) event.setNewFovModifier(event.getNewFovModifier() + change * effectScale());
     }
 
     static void onCamera(ViewportEvent.ComputeCameraAngles event) {

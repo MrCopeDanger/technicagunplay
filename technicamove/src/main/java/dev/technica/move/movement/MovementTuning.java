@@ -1,6 +1,6 @@
 package dev.technica.move.movement;
 
-/** Every movement number. Speeds are multiples of sprint speed, times are ticks. */
+/** Every movement number. Speeds are multiples of sprint speed, times are ticks. sprintSpeed itself multiplies vanilla's. */
 public record MovementTuning(
         double slideBoost, double slideFriction, int slideMaxTicks, int slideCooldownTicks,
         double slideJumpRetention, double airDrag, double airDragWhileAiming,
@@ -10,7 +10,8 @@ public record MovementTuning(
         double slideMinStartSpeed, double slideEndSpeed, double slideSteerDegrees, double airSteerDegrees,
         double diveBoost, double diveUpwardSpeed, int proneRecoveryTicks, double proneFriction,
         double slideHeight, double slideEyeHeight, double speedTolerance,
-        double diveDrag, double proneCrawlSpeed, double leanDistance) {
+        double diveDrag, double proneCrawlSpeed, double leanDistance,
+        double sprintSpeed, boolean tacSprintEnabled, double tacSprintSpeed, int tacSprintTicks, int tacSprintRechargeTicks) {
 
     public static final MovementTuning DEFAULT = new MovementTuning(
             1.45, 0.96, 16, 8,
@@ -21,5 +22,6 @@ public record MovementTuning(
             0.8, 0.5, 3.0, 2.0,
             1.2, 0.25, 12, 0.94,
             0.9, 0.7, 0.15,
-            0.995, 0.3, 0.45);
+            0.995, 0.3, 0.45,
+            1.0, true, 1.25, 60, 80);
 }

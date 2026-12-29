@@ -62,6 +62,7 @@ public final class TechnicaMoveClient {
         NeoForge.EVENT_BUS.addListener(TechnicaMoveClient::peekKeys);
         // Last, so input changes by other mods are already in.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LocalMovement::onInput);
+        NeoForge.EVENT_BUS.addListener(LocalMovement::onKey);
         NeoForge.EVENT_BUS.addListener(LocalMovement::onPlayerTickEnd);
         NeoForge.EVENT_BUS.addListener(MoveVisuals::onClientTick);
         NeoForge.EVENT_BUS.addListener(MoveVisuals::onFov);

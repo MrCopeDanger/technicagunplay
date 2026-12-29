@@ -10,13 +10,14 @@ import dev.technica.move.movement.Lean;
 import dev.technica.move.movement.MovementTuning;
 import dev.technica.move.movement.MovementValidator;
 import dev.technica.move.movement.PoseController;
+import dev.technica.move.movement.SprintSpeed;
 import dev.technica.move.network.MoveNetwork;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -40,6 +41,8 @@ public final class ServerMovement {
     private static final double MIN_DOWNHILL_DROP = 0.3;
     private static final int RECENTLY_AIRBORNE = 10;
     private static final int MAX_CHAIN = 9999;
+    /** The sprint flag and the tac sprint travel in different packets, so they may disagree this long. */
+    private static final int SPRINT_FLAG_SLACK = 5;
     /** Blocks per tick for each point of movement speed: vanilla sprint is 0.13 and 0.2806. */
     private static final double SPEED_PER_ATTRIBUTE = 0.2806 / 0.13;
 
@@ -79,8 +82,19 @@ public final class ServerMovement {
         if (now.enabled() != enabled) overrule(player, now.withEnabled(enabled));
     }
 
+    /** New settings. The clients hear of them a moment later and must not be corrected for that. */
+    public static void tuningChanged(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Tracker tracker = tracker(player);
+            tracker.grace = Math.max(tracker.grace, PUSH_GRACE);
+            SprintSpeed.apply(player);
+        }
+        MoveNetwork.broadcastTuning(server);
+    }
+
     /** A client reports its state. */
-    public static void receive(ServerPlayer player, int epoch, MovePhase phase, int chain, boolean aiming, int lean) {
+    public static void receive(ServerPlayer player, int epoch, MovePhase phase, int chain, boolean aiming, int lean,
+                               boolean tacSprint) {
         Tracker tracker = tracker(player);
         MovementSnapshot now = player.getData(MoveAttachments.SNAPSHOT);
         if (now.fallbackAiming() != aiming) {
@@ -92,6 +106,20 @@ public final class ServerMovement {
         if (phase == MovePhase.NONE && now.phase() == MovePhase.NONE && now.lean() != Integer.signum(lean)) {
             now = now.withLean(cannotMove(player) ? 0 : lean);
             player.setData(MoveAttachments.SNAPSHOT, now);
+            tracker.dirty = true;
+        }
+        if (tacSprint != now.tacSprint()) {
+            boolean allowed = !tacSprint || phase == MovePhase.NONE && now.phase() == MovePhase.NONE && now.enabled()
+                    && player.isSprinting() && !cannotMove(player) && tracker.tacSprint.start(MoveConfig.tuning());
+            if (!allowed) {
+                TechnicaMove.LOG.debug("{}: refused a tac sprint", player.getScoreboardName());
+                overrule(player, now.withPhase(MovePhase.NONE, 0));
+                return;
+            }
+            if (!tacSprint) tracker.tacSprint.stop();
+            now = now.withTacSprint(tacSprint);
+            player.setData(MoveAttachments.SNAPSHOT, now);
+            SprintSpeed.apply(player);
             tracker.dirty = true;
         }
         chain = phase == MovePhase.NONE ? 0 : Math.clamp(chain, 0, MAX_CHAIN);
@@ -131,6 +159,8 @@ public final class ServerMovement {
         Tracker tracker = tracker(player);
         tracker.tick(player.position(), player.onGround());
         sprintSpeed(player, tracker);
+        tickTacSprint(player, tracker);
+        SprintSpeed.apply(player);
         MovementSnapshot now = player.getData(MoveAttachments.SNAPSHOT);
         if (now.phase() != MovePhase.NONE) {
             if (cannotMove(player)) {
@@ -145,6 +175,17 @@ public final class ServerMovement {
             tracker.dirty = false;
             MoveNetwork.sendSnapshotToTracking(player);
         }
+    }
+
+    /** Ends a tac sprint that the client should have ended itself. */
+    private static void tickTacSprint(ServerPlayer player, Tracker tracker) {
+        boolean running = tracker.tacSprint.tick(MoveConfig.tuning());
+        MovementSnapshot now = player.getData(MoveAttachments.SNAPSHOT);
+        if (!now.tacSprint()) return;
+        tracker.notSprinting = player.isSprinting() ? 0 : tracker.notSprinting + 1;
+        if (running && tracker.notSprinting <= SPRINT_FLAG_SLACK && !cannotMove(player)) return;
+        TechnicaMove.LOG.debug("{}: tac sprint ended by the server", player.getScoreboardName());
+        overrule(player, now);
     }
 
     private static void check(ServerPlayer player, Tracker tracker, MovePhase phase) {
@@ -179,11 +220,12 @@ public final class ServerMovement {
         tracker.grace = 0;
     }
 
-    /** Sets a state the client did not ask for, and tells it. */
+    /** Sets a state the client did not ask for, and tells it. Always ends a tac sprint. */
     private static void overrule(ServerPlayer player, MovementSnapshot next) {
         Tracker tracker = tracker(player);
         tracker.epoch++;
-        change(player, tracker, next);
+        tracker.tacSprint.stop();
+        change(player, tracker, next.withTacSprint(false));
         MoveNetwork.sendSnapshot(player, player, tracker.epoch);
     }
 
@@ -192,6 +234,7 @@ public final class ServerMovement {
         Tracker tracker = tracker(player);
         tracker.forgetMotion();
         tracker.grace = PUSH_GRACE;
+        tracker.tacSprint.reset();
         overrule(player, player.getData(MoveAttachments.SNAPSHOT).withPhase(MovePhase.NONE, 0).withFallbackAiming(false));
     }
 
@@ -203,6 +246,7 @@ public final class ServerMovement {
         boolean slideAgain = before.phase() == MovePhase.SLIDE && chained;
         if (before.phase() != next.phase() || slideAgain) tracker.phaseTicks = 0;
         PoseController.apply(player);
+        SprintSpeed.apply(player);
 
         if (before.phase() == MovePhase.SLIDE && (next.phase() != MovePhase.SLIDE || slideAgain))
             NeoForge.EVENT_BUS.post(new MovementEvent.SlideEnd(player, before.chainCount()));
@@ -229,10 +273,10 @@ public final class ServerMovement {
         return Carried.onShip(player) || Carried.nearContraption(player);
     }
 
-    /** The player's sprint speed in blocks per tick. Falls slowly, so losing a speed effect is no offence. */
+    /** The player's normal sprint speed in blocks per tick, without tac sprint. Falls slowly, so losing a speed effect is no offence. */
     private static double sprintSpeed(ServerPlayer player, Tracker tracker) {
-        double attribute = player.getAttributeValue(Attributes.MOVEMENT_SPEED) * (player.isSprinting() ? 1 : 1.3);
-        return tracker.sprintSpeed = Math.max(attribute * SPEED_PER_ATTRIBUTE, tracker.sprintSpeed * 0.995);
+        double speed = SprintSpeed.attribute(player) * SPEED_PER_ATTRIBUTE;
+        return tracker.sprintSpeed = Math.max(speed, tracker.sprintSpeed * 0.995);
     }
 
     private static Tracker tracker(ServerPlayer player) {
