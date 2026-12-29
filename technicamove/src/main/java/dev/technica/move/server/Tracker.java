@@ -71,6 +71,11 @@ final class Tracker {
         return positions[at(span)];
     }
 
+    /** Blocks fallen over the last ticks. */
+    double drop(int ticks) {
+        return count == 0 ? 0 : positions[at(Math.min(ticks, count - 1))].y - positions[head].y;
+    }
+
     private int at(int ticksAgo) {
         return Math.floorMod(head - ticksAgo, SIZE);
     }

@@ -5,6 +5,7 @@ import dev.technica.move.TechnicaMove;
 import dev.technica.move.api.MovePhase;
 import dev.technica.move.api.MovementApi;
 import dev.technica.move.config.MoveConfig;
+import dev.technica.move.movement.MovementTuning;
 import dev.technica.move.movement.PoseController;
 import dev.technica.move.server.ServerMovement;
 import net.minecraft.core.BlockPos;
@@ -54,6 +55,12 @@ public final class MovementGameTests {
         p.doTick();
         size(h, p, 1.8, 1.62);
         done(h, p);
+    }
+
+    @GameTest(template = ARENA)
+    public static void tuningSurvivesTheNetwork(GameTestHelper h) {
+        h.assertTrue(MoveConfig.fromArray(MoveConfig.toArray(MovementTuning.DEFAULT)).equals(MovementTuning.DEFAULT), "tuning changed");
+        h.succeed();
     }
 
     @GameTest(template = ARENA)

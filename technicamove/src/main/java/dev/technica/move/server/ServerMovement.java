@@ -35,6 +35,8 @@ public final class ServerMovement {
     private static final int PUSH_GRACE = 20;
     /** Ticks a phase may outlast its configured length, to allow for lag. */
     private static final int PHASE_SLACK = 40;
+    /** Blocks a slide past its time limit must have dropped over the last PHASE_SLACK ticks. */
+    private static final double MIN_DOWNHILL_DROP = 0.3;
     private static final int RECENTLY_AIRBORNE = 10;
     private static final int MAX_CHAIN = 9999;
     /** Blocks per tick for each point of movement speed: vanilla sprint is 0.13 and 0.2806. */
@@ -145,7 +147,10 @@ public final class ServerMovement {
             case PRONE -> t.proneRecoveryTicks();
             default -> Integer.MAX_VALUE - PHASE_SLACK;
         };
-        if (tracker.phaseTicks > limit + PHASE_SLACK) {
+        // A slide may go on for as long as it goes downhill.
+        boolean overdue = tracker.phaseTicks > limit + PHASE_SLACK
+                && !(phase == MovePhase.SLIDE && tracker.drop(PHASE_SLACK) > MIN_DOWNHILL_DROP);
+        if (overdue) {
             TechnicaMove.LOG.debug("{}: stuck in {}", player.getScoreboardName(), phase);
             correct(player, tracker, player.position());
             return;

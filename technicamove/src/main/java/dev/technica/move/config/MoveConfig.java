@@ -122,6 +122,11 @@ public final class MoveConfig {
         return String.valueOf(value.get());
     }
 
+    /** Like get, for keys from the file that may not be settings at all. */
+    public static String lookup(String key) {
+        return VALUES.containsKey(key) ? get(key) : "removed";
+    }
+
     /** Changes one setting, saves the file and tells the clients. Throws IllegalArgumentException with a readable reason. */
     @SuppressWarnings("unchecked")
     public static void set(String setting, String text) {
@@ -150,7 +155,7 @@ public final class MoveConfig {
         SPEC.save();
     }
 
-    /** Reads the file again now. Returns the settings that were invalid and went back to their default. */
+    /** Reads the file again now. Returns the keys that were invalid and got corrected. */
     public static List<String> reload() throws Exception {
         if (config == null || !SPEC.isLoaded()) throw new IllegalStateException("The config is not loaded");
         CommentedConfig file;

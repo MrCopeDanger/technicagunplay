@@ -31,10 +31,11 @@ final class MovementCommand {
         try {
             var corrected = MoveConfig.reload();
             say(c, corrected.isEmpty() ? "Movement values reloaded"
-                    : "Movement values reloaded. Invalid, back to default: " + String.join(", ", corrected));
+                    : "Movement values reloaded. These were invalid and were corrected: "
+                            + String.join(", ", corrected.stream().map(n -> n + " = " + MoveConfig.lookup(n)).toList()));
             return 1;
         } catch (Exception e) {
-            return fail(c, "Could not reload, values unchanged: " + e.getMessage());
+            return fail(c, "The file can't be read, NeoForge will back it up and restore the defaults: " + e.getMessage());
         }
     }
 
