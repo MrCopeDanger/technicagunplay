@@ -135,15 +135,25 @@ class MovementEngineTest {
     // Slope
 
     @Test void downhillAddsAndUphillSlows() {
+        sim.t = slope(true, 0.03);
         sim.startSlide();
         sim.downhill = 1;
         sim.step();
         assertEquals(1.45 * 0.96 + 0.03, sim.speed(), EPS);
         Sim up = new Sim();
+        up.t = slope(true, 0.03);
         up.startSlide();
         up.downhill = -1;
         up.step();
         assertEquals(1.45 * 0.96 - 0.03, up.speed(), EPS);
+    }
+
+    @Test void defaultTuningGainsSpeedOn45DegreeSlope() {
+        sim.startSlide();
+        double before = sim.speed();
+        sim.downhill = 1;
+        sim.step();
+        assertTrue(sim.speed() > before);
     }
 
     @Test void slopeBonusOffStillSlowsUphill() {
