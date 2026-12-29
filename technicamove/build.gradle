@@ -1,0 +1,37 @@
+plugins { id 'java-library'; id 'net.neoforged.moddev' }
+version = move_version
+group = 'dev.technica'
+base { archivesName = 'technicamove-1.21.1' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+neoForge {
+    version = neo_version
+    runs {
+        client { client(); gameDirectory = file('run/client') }
+        server { server(); programArgument '--nogui'; gameDirectory = file('run/server') }
+        gameTestServer { type = 'gameTestServer'; gameDirectory = file('run/gametest'); systemProperty 'neoforge.enabledGameTestNamespaces', 'technicamove' }
+    }
+    mods { technicamove { sourceSet sourceSets.main } }
+    unitTest { enable(); testedMod = mods.technicamove }
+}
+dependencies {
+    // Compile only: the mod must run with no gun mod installed.
+    compileOnly "maven.modrinth:ntgl:${ntgl_file}"
+    compileOnly "maven.modrinth:geckolib:${geckolib_file}"
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+processResources {
+    def props = [version: project.version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand props }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }

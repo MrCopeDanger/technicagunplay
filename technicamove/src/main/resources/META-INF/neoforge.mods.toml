@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+[[mods]]
+modId="technicamove"
+version="${version}"
+displayName="Technica Move"
+description="Omni sprint, slides, slide chains and dives."
+[[mixins]]
+config="technicamove.mixins.json"
+[[dependencies.technicamove]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.228,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.technicamove]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.technicamove]]
+modId="ntgl"
+type="optional"
+versionRange="[3.1.7,)"
+ordering="AFTER"
+side="BOTH"
