@@ -1,0 +1,273 @@
+package dev.technica.move.client;
+
+import dev.technica.move.MoveAttachments;
+import dev.technica.move.TechnicaMove;
+import dev.technica.move.api.MovePhase;
+import dev.technica.move.api.MovementApi;
+import dev.technica.move.api.MovementEvent;
+import dev.technica.move.api.MovementSnapshot;
+import dev.technica.move.config.MoveConfig;
+import dev.technica.move.movement.MoveInput;
+import dev.technica.move.movement.MoveResult;
+import dev.technica.move.movement.MovementEngine;
+import dev.technica.move.movement.MovementState;
+import dev.technica.move.movement.MovementTuning;
+import dev.technica.move.movement.PoseController;
+import dev.technica.move.movement.Vec2d;
+import dev.technica.move.network.MoveNetwork;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+/** Runs the movement engine for the local player and applies what it says. */
+public final class LocalMovement {
+    private static final TagKey<Item> GUNS = TagKey.create(Registries.ITEM, TechnicaMove.id("guns"));
+    /**
+     * Vanilla ground walking settles at speed * 0.98 / (1 - 0.6 * 0.91) blocks per tick,
+     * so 0.13 (sprinting) gives 0.2806.
+     */
+    private static final double SPEED_TO_BLOCKS = 0.98 / (1 - 0.6 * 0.91);
+    private static final double SPRINT_BONUS = 1.3;
+    /** Smaller velocity changes between two ticks are noise, not a hit or an explosion. */
+    private static final double PUSH_THRESHOLD = 0.02;
+
+    private static final MovementState STATE = new MovementState();
+    private static LocalPlayer owner;
+
+    // Input as asked for this tick, without vanilla's sneak and item-use slowdown.
+    private static float left, forward;
+    private static boolean jumpHeld, crouchHeld, crouchWasHeld, crouchPressed;
+
+    private static Vec2d wishDir = Vec2d.ZERO;
+    private static boolean steppedThisTick;
+    private static double startX, startZ;
+    /** Real displacement of the last tick, after collisions. */
+    private static Vec2d realVelocity = Vec2d.ZERO;
+    private static Vec3 motionAtTickEnd = Vec3.ZERO;
+    private static double sprintSpeed = 0.2806;
+
+    static MovementState state() { return STATE; }
+    static Vec2d velocity() { return realVelocity; }
+    static double sprintSpeed() { return sprintSpeed; }
+
+    /** Runs right after the input was read. Vanilla has applied the sneak slowdown but not the item-use one. */
+    static void onInput(MovementInputUpdateEvent event) {
+        if (!(event.getEntity() instanceof LocalPlayer player)) return;
+        claim(player);
+        Input input = event.getInput();
+        float scale = player.isMovingSlowly() ? (float) player.getAttributeValue(Attributes.SNEAKING_SPEED) : 1;
+        left = scale > 1.0E-3F ? input.leftImpulse / scale : 0;
+        forward = scale > 1.0E-3F ? input.forwardImpulse / scale : 0;
+        jumpHeld = input.jumping;
+        crouchHeld = input.shiftKeyDown;
+        // With "toggle sneak" every press flips the key, so both edges are presses.
+        boolean toggle = Minecraft.getInstance().options.toggleCrouch().get();
+        crouchPressed = toggle ? crouchHeld != crouchWasHeld : crouchHeld && !crouchWasHeld;
+        crouchWasHeld = crouchHeld;
+    }
+
+    /** Called from LocalPlayer.serverAiStep: impulses are set, jumping and travel come next. */
+    public static void step(LocalPlayer player) {
+        claim(player);
+        steppedThisTick = true;
+        startX = player.getX();
+        startZ = player.getZ();
+
+        boolean divePressed = false;
+        while (TechnicaMoveClient.DIVE.consumeClick()) divePressed = true;
+
+        MovementTuning tuning = MoveConfig.tuning();
+        boolean canMove = canMove(player);
+        float yaw = player.getYRot() * Mth.DEG_TO_RAD;
+        double sin = Mth.sin(yaw), cos = Mth.cos(yaw);
+        Vec2d wish = new Vec2d(left * cos - forward * sin, forward * cos + left * sin);
+        wishDir = wish.length() > 1 ? wish.normalized() : wish;
+        Vec2d facing = new Vec2d(-sin, cos);
+        double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED) * SPEED_TO_BLOCKS;
+        sprintSpeed = player.isSprinting() ? speed : speed * SPRINT_BONUS;
+
+        Vec2d velocity = currentVelocity(player);
+        boolean toggledSlide = STATE.phase == MovePhase.SLIDE && !crouchPressed
+                && Minecraft.getInstance().options.toggleCrouch().get();
+        // The fallback provider reads this from the snapshot, so it has to be there before we ask.
+        boolean fallbackAiming = fallbackAiming(player);
+        MovementSnapshot before = MovementApi.get(player);
+        if (before.fallbackAiming() != fallbackAiming) {
+            player.setData(MoveAttachments.SNAPSHOT, before.withFallbackAiming(fallbackAiming));
+        }
+
+        MoveResult result = MovementEngine.step(STATE, new MoveInput(
+                velocity, wishDir, facing, sprintSpeed,
+                player.isSprinting(), crouchPressed, crouchHeld || toggledSlide,
+                jumpHeld && player.onGround(), divePressed,
+                MovementApi.isAiming(player), player.onGround(), downhill(player, velocity), canMove), tuning);
+
+        apply(player, result, facing, tuning, canMove);
+        publish(player, before);
+        fireEvents(player, result);
+    }
+
+    private static void apply(LocalPlayer player, MoveResult result, Vec2d facing, MovementTuning tuning, boolean canMove) {
+        if (result.jump()) {
+            // Vanilla's own jump: height, jump boost, stats and the jump event.
+            player.jumpFromGround();
+            player.setJumping(false);
+        }
+        Vec2d h = result.horizontal();
+        if (h != null) {
+            // With no impulse left, travel() moves by exactly this and applies friction only afterwards.
+            // That friction never matters: next tick starts from the real displacement again.
+            player.xxa = 0;
+            player.zza = 0;
+            player.setJumping(false);
+            player.setDeltaMovement(h.x(), player.getDeltaMovement().y, h.z());
+        } else if (canMove && player.isSprinting()) {
+            // Omni sprint: the same speed on diagonals, less where the tuning says so.
+            float length = Mth.sqrt(player.xxa * player.xxa + player.zza * player.zza);
+            float scale = (float) MovementEngine.sprintMultiplier(wishDir, facing, tuning) / Math.max(1, length);
+            player.xxa *= scale;
+            player.zza *= scale;
+        }
+        if (!Double.isNaN(result.setVerticalSpeed())) {
+            Vec3 v = player.getDeltaMovement();
+            player.setDeltaMovement(v.x, result.setVerticalSpeed(), v.z);
+            player.hasImpulse = true;
+        }
+    }
+
+    /** Writes the engine state to the attachment and tells the server if anything changed. */
+    private static void publish(LocalPlayer player, MovementSnapshot before) {
+        MovementSnapshot now = MovementApi.get(player).withPhase(STATE.phase, STATE.chainCount);
+        if (now.equals(before)) return;
+        player.setData(MoveAttachments.SNAPSHOT, now);
+        PoseController.apply(player);
+        MoveNetwork.sendState(now.phase(), now.chainCount(), now.fallbackAiming());
+    }
+
+    private static void fireEvents(LocalPlayer player, MoveResult result) {
+        for (MoveResult.Signal signal : result.signals()) {
+            MovementEvent event = switch (signal) {
+                case SLIDE_START -> new MovementEvent.SlideStart(player, STATE.chainCount);
+                case SLIDE_END -> new MovementEvent.SlideEnd(player, STATE.chainCount);
+                case CHAIN -> new MovementEvent.Chain(player, STATE.chainCount);
+                case DIVE -> new MovementEvent.Dive(player);
+                case PRONE_START, PRONE_END -> null;
+            };
+            if (event != null) NeoForge.EVENT_BUS.post(event);
+        }
+    }
+
+    static void onPlayerTickEnd(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof LocalPlayer player) || player != owner) return;
+        if (steppedThisTick) {
+            realVelocity = new Vec2d(player.getX() - startX, player.getZ() - startZ);
+        } else {
+            // Dead, asleep or not ticking: vanilla skipped the input step, so no move may carry over.
+            realVelocity = Vec2d.ZERO;
+            if (STATE.phase != MovePhase.NONE) {
+                MovementSnapshot before = MovementApi.get(player);
+                STATE.reset();
+                publish(player, before);
+            }
+        }
+        steppedThisTick = false;
+        motionAtTickEnd = player.getDeltaMovement();
+    }
+
+    /**
+     * Last tick's real displacement plus anything that pushed the player since: knockback arrives between ticks as a
+     * new motion. A position correction from the server zeroes the motion, and then the momentum is gone too.
+     */
+    private static Vec2d currentVelocity(LocalPlayer player) {
+        Vec3 motion = player.getDeltaMovement();
+        double dx = motion.x - motionAtTickEnd.x, dz = motion.z - motionAtTickEnd.z;
+        if (dx * dx + dz * dz < PUSH_THRESHOLD * PUSH_THRESHOLD) return realVelocity;
+        if (motion.horizontalDistanceSqr() < 1.0E-8) return Vec2d.ZERO;
+        return new Vec2d(realVelocity.x() + dx, realVelocity.z() + dz);
+    }
+
+    private static boolean canMove(LocalPlayer p) {
+        return MovementApi.isEnabled(p) && onFoot(p) && Minecraft.getInstance().getCameraEntity() == p;
+    }
+
+    private static boolean onFoot(LocalPlayer p) {
+        return !p.isPassenger() && !p.isSwimming() && !p.isInWater() && !p.isInLava() && !p.isInFluidType()
+                && !p.getAbilities().flying && !p.isFallFlying() && !p.onClimbable() && !p.isSleeping()
+                && !p.isSpectator() && !p.isAutoSpinAttack() && !p.noPhysics && p.isAlive();
+    }
+
+    /**
+     * Drop of the ground along the velocity, blocks per block. Looks one and two blocks ahead and takes the gentler of
+     * the two, so a single ledge or a cliff is not a slope but stairs and slab ramps are.
+     */
+    private static double downhill(LocalPlayer player, Vec2d velocity) {
+        if (!player.onGround() || velocity.length() < 0.05) return 0;
+        Vec2d dir = velocity.normalized();
+        double first = dropAt(player, player.getY(), dir);
+        if (Double.isNaN(first) || first == 0) return 0;
+        double second = dropAt(player, player.getY() - first, dir.scale(2));
+        if (Double.isNaN(second) || first * second <= 0) return 0;
+        return Math.abs(first) < Math.abs(second) ? first : second;
+    }
+
+    private static double dropAt(LocalPlayer player, double groundY, Vec2d offset) {
+        Vec3 from = new Vec3(player.getX() + offset.x(), groundY + 1.05, player.getZ() + offset.z());
+        BlockHitResult hit = player.level().clip(new ClipContext(from, from.add(0, -2.3, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (hit.getType() == HitResult.Type.MISS || hit.isInside()) return Double.NaN;
+        double drop = groundY - hit.getLocation().y;
+        return Math.abs(drop) < 1.0E-3 ? 0 : drop;
+    }
+
+    private static boolean fallbackAiming(LocalPlayer player) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.screen == null && mc.options.keyUse.isDown() && player.getMainHandItem().is(GUNS);
+    }
+
+    private static void claim(LocalPlayer player) {
+        if (owner == player) return;
+        // New world, respawn or dimension change.
+        owner = player;
+        STATE.reset();
+        realVelocity = wishDir = Vec2d.ZERO;
+        motionAtTickEnd = Vec3.ZERO;
+        steppedThisTick = false;
+        crouchWasHeld = true;
+    }
+
+    // ---- Questions asked by the mixins ----
+
+    /** Our own moves are running: crouch means "slide" and not "sneak". */
+    public static boolean suppressesSneak(LocalPlayer player) {
+        return player == owner && STATE.phase != MovePhase.NONE;
+    }
+
+    /** Aiming, using an item or letting go of the stick must not end the sprint under a slide. */
+    public static boolean keepsSprint(LocalPlayer player) {
+        return player == owner && (STATE.phase == MovePhase.SLIDE || STATE.phase == MovePhase.AIR) && canMove(player);
+    }
+
+    public static boolean omniSprint(LocalPlayer player) {
+        return canMove(player);
+    }
+
+    /** Yaw of the direction the player moves in, for the sprint jump boost. */
+    public static float moveYaw(LocalPlayer player, float yaw) {
+        if (player != owner || !canMove(player) || wishDir.length() < 1.0E-3) return yaw;
+        return (float) Math.toDegrees(Math.atan2(-wishDir.x(), wishDir.z()));
+    }
+
+    private LocalMovement() {}
+}
