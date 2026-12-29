@@ -125,18 +125,19 @@ public final class MoveVisuals {
         float partial = Mth.clamp(ageInTicks - player.tickCount, 0, 1);
         float slide = a.slide(partial), dive = a.dive(partial);
         if (slide > 0) {
-            // Hips near the ground, torso leaned back, one leg out and one knee up.
-            torso(m, slide, -1.1F, 16.0F, 7.5F);
-            leg(m.rightLeg, slide, 21.5F, -3.2F, -1.5F, 0.08F);
-            leg(m.leftLeg, slide, 21.5F, -3.2F, -1.72F, -0.2F);
+            // Hips near the ground, torso leaned back, one leg out and one knee up. The head sits where the gun mod's
+            // head box is (compat HeadBoxes): 0.35 blocks behind the feet, top at 0.9.
+            torso(m, slide, -1.1F, 16.6F, 6.0F);
+            leg(m.rightLeg, slide, 21.7F, -4.7F, -1.5F, 0.08F);
+            leg(m.leftLeg, slide, 21.7F, -4.7F, -1.72F, -0.2F);
             freeArm(m.rightArm, m.rightArmPose, m.attackTime, slide, -0.95F, 0.35F);
             freeArm(m.leftArm, m.leftArmPose, m.attackTime, slide, -0.95F, -0.35F);
         }
         if (dive > 0) {
-            // Flat on the belly, head up, arms forward.
-            torso(m, dive, Mth.HALF_PI, 21.5F, -8.0F);
-            leg(m.rightLeg, dive, 21.5F, 4.0F, Mth.HALF_PI, 0.06F);
-            leg(m.leftLeg, dive, 21.5F, 4.0F, Mth.HALF_PI, -0.06F);
+            // Flat on the belly, head up, arms forward. Head box: 0.5 in front of the feet, 0.2 to 0.67 high.
+            torso(m, dive, Mth.HALF_PI, 20.8F, -8.5F);
+            leg(m.rightLeg, dive, 20.8F, 3.5F, Mth.HALF_PI, 0.06F);
+            leg(m.leftLeg, dive, 20.8F, 3.5F, Mth.HALF_PI, -0.06F);
             freeArm(m.rightArm, m.rightArmPose, m.attackTime, dive, -1.6F, 0.1F);
             freeArm(m.leftArm, m.leftArmPose, m.attackTime, dive, -1.6F, -0.1F);
         }
