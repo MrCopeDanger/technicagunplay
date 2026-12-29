@@ -1,6 +1,7 @@
 package dev.technica.move;
 
 import dev.technica.move.api.MovementSnapshot;
+import dev.technica.move.movement.Lean;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -19,6 +20,10 @@ public final class MoveAttachments {
     /** True while the player's forced pose was set by us, so we never clear another mod's. */
     public static final Supplier<AttachmentType<Boolean>> OWNS_POSE =
             TYPES.register("owns_pose", () -> AttachmentType.builder(() -> false).build());
+
+    /** Progress of a peek. Runs on both sides, never saved or sent. */
+    public static final Supplier<AttachmentType<Lean>> LEAN =
+            TYPES.register("lean", () -> AttachmentType.builder(() -> new Lean()).build());
 
     static void register(IEventBus modBus) {
         TYPES.register(modBus);

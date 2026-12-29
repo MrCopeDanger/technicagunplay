@@ -2,6 +2,7 @@ package dev.technica.move.client;
 
 import dev.technica.move.api.MovePhase;
 import dev.technica.move.api.MovementApi;
+import dev.technica.move.movement.Lean;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -26,6 +27,8 @@ import java.util.WeakHashMap;
 public final class MoveVisuals {
     private static final float SLIDE_FOV = 0.06F;
     private static final float SLIDE_ROLL_DEGREES = 2.5F;
+    /** Camera roll per block of peek. */
+    private static final float LEAN_ROLL_DEGREES = 18;
     /** Share of the way to the target pose per tick. */
     private static final float BLEND = 0.4F;
 
@@ -98,6 +101,8 @@ public final class MoveVisuals {
 
     static void onCamera(ViewportEvent.ComputeCameraAngles event) {
         if (event.getCamera().isDetached() || !(event.getCamera().getEntity() instanceof AbstractClientPlayer player)) return;
+        double lean = Lean.distance(player, (float) event.getPartialTick());
+        if (lean != 0) event.setRoll(event.getRoll() + (float) lean * LEAN_ROLL_DEGREES * effectScale());
         Anim a = ANIMS.get(player);
         if (a == null) return;
         float slide = a.slide((float) event.getPartialTick());
@@ -118,11 +123,15 @@ public final class MoveVisuals {
         // One model serves every player and vanilla never resets these two, so undo the last player's pose.
         m.body.z = 0;
         m.head.z = 0;
+        m.body.x = m.head.x = 0;
+        m.body.zRot = m.head.zRot = 0;
         m.hat.copyFrom(m.head);
         // First person arms are drawn through setupAnim with an age of exactly 0. They must not move.
         Anim a = ageInTicks == 0 ? null : ANIMS.get(player);
         if (a == null) return;
         float partial = Mth.clamp(ageInTicks - player.tickCount, 0, 1);
+        double lean = Lean.distance(player, partial);
+        if (lean != 0) lean(m, (float) lean);
         float slide = a.slide(partial), dive = a.dive(partial);
         if (slide > 0) {
             // Hips near the ground, torso leaned back, one leg out and one knee up. The head sits where the gun mod's
@@ -141,7 +150,25 @@ public final class MoveVisuals {
             freeArm(m.rightArm, m.rightArmPose, m.attackTime, dive, -1.6F, 0.1F);
             freeArm(m.leftArm, m.leftArmPose, m.attackTime, dive, -1.6F, -0.1F);
         }
-        if (slide > 0 || dive > 0) m.hat.copyFrom(m.head);
+        if (slide > 0 || dive > 0 || lean != 0) m.hat.copyFrom(m.head);
+    }
+
+    /** Bends the upper body sideways from the hips so that the head is where the eyes and the head box are. */
+    private static void lean(HumanoidModel<?> m, float blocks) {
+        // Eyes are 16 units above the hips and one block is 16 units at 15/16 scale. The model's right is -x.
+        float angle = -(float) Math.asin(Mth.clamp(blocks / 0.9375F, -0.9F, 0.9F));
+        float x = 12 * Mth.sin(angle), y = 12 - 12 * Mth.cos(angle);
+        m.body.x += x;
+        m.body.y += y;
+        m.body.zRot += angle;
+        m.head.x += x;
+        m.head.y += y;
+        m.head.zRot += angle;
+        for (ModelPart arm : new ModelPart[]{m.rightArm, m.leftArm}) {
+            float side = arm.x, down = arm.y;
+            arm.x = x + side * Mth.cos(angle) - down * Mth.sin(angle);
+            arm.y = y + side * Mth.sin(angle) + down * Mth.cos(angle);
+        }
     }
 
     private static void torso(HumanoidModel<?> m, float t, float lean, float neckY, float neckZ) {

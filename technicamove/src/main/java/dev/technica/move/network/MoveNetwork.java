@@ -24,10 +24,10 @@ public final class MoveNetwork {
     private static int clientEpoch;
 
     public static void register(IEventBus modBus) {
-        modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1")
+        modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("2")
                 .playToServer(StatePayload.TYPE, StatePayload.CODEC, (p, ctx) -> {
                     if (ctx.player() instanceof ServerPlayer player)
-                        ServerMovement.receive(player, p.epoch(), p.phase(), p.chainCount(), p.fallbackAiming());
+                        ServerMovement.receive(player, p.epoch(), p.phase(), p.chainCount(), p.fallbackAiming(), p.lean());
                 })
                 .playToClient(SnapshotPayload.TYPE, SnapshotPayload.CODEC, MoveNetwork::onSnapshot)
                 .playToClient(TuningPayload.TYPE, TuningPayload.CODEC, (p, ctx) -> {
@@ -37,8 +37,8 @@ public final class MoveNetwork {
     }
 
     /** Client only. Call when the local player's phase, chain count or fallback aiming changes. */
-    public static void sendState(MovePhase phase, int chainCount, boolean fallbackAiming) {
-        PacketDistributor.sendToServer(new StatePayload(clientEpoch, phase, chainCount, fallbackAiming));
+    public static void sendState(MovePhase phase, int chainCount, boolean fallbackAiming, int lean) {
+        PacketDistributor.sendToServer(new StatePayload(clientEpoch, phase, chainCount, fallbackAiming, lean));
     }
 
     /**

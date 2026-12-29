@@ -9,7 +9,8 @@ public record MovementTuning(
         boolean slopeBonus, double slopeAccel, int slideBufferTicks,
         double slideMinStartSpeed, double slideEndSpeed, double slideSteerDegrees, double airSteerDegrees,
         double diveBoost, double diveUpwardSpeed, int proneRecoveryTicks, double proneFriction,
-        double slideHeight, double slideEyeHeight, double speedTolerance) {
+        double slideHeight, double slideEyeHeight, double speedTolerance,
+        double diveDrag, double proneCrawlSpeed, double leanDistance) {
 
     public static final MovementTuning DEFAULT = new MovementTuning(
             1.45, 0.96, 16, 8,
@@ -18,6 +19,7 @@ public record MovementTuning(
             1.0, 0.85,
             true, 0.10, 3,
             0.8, 0.5, 3.0, 2.0,
-            1.2, 0.25, 12, 0.85,
-            0.9, 0.7, 0.15);
+            1.2, 0.25, 12, 0.94,
+            0.9, 0.7, 0.15,
+            0.995, 0.3, 0.45);
 }

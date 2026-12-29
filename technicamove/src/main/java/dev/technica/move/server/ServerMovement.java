@@ -6,6 +6,7 @@ import dev.technica.move.api.MovePhase;
 import dev.technica.move.api.MovementEvent;
 import dev.technica.move.api.MovementSnapshot;
 import dev.technica.move.config.MoveConfig;
+import dev.technica.move.movement.Lean;
 import dev.technica.move.movement.MovementTuning;
 import dev.technica.move.movement.MovementValidator;
 import dev.technica.move.movement.PoseController;
@@ -47,6 +48,7 @@ public final class ServerMovement {
     public static void register(IEventBus modBus) {
         IEventBus bus = NeoForge.EVENT_BUS;
         bus.addListener(PoseController::onSize);
+        bus.addListener(Lean::onTick);
         bus.addListener(RegisterCommandsEvent.class, e -> MovementCommand.register(e.getDispatcher()));
         bus.addListener(ServerTickEvent.Post.class, e -> e.getServer().getPlayerList().getPlayers().forEach(ServerMovement::tick));
         bus.addListener(ServerStoppedEvent.class, e -> TRACKERS.clear());
@@ -78,7 +80,7 @@ public final class ServerMovement {
     }
 
     /** A client reports its state. */
-    public static void receive(ServerPlayer player, int epoch, MovePhase phase, int chain, boolean aiming) {
+    public static void receive(ServerPlayer player, int epoch, MovePhase phase, int chain, boolean aiming, int lean) {
         Tracker tracker = tracker(player);
         MovementSnapshot now = player.getData(MoveAttachments.SNAPSHOT);
         if (now.fallbackAiming() != aiming) {
@@ -87,6 +89,11 @@ public final class ServerMovement {
             tracker.dirty = true;
         }
         if (epoch != tracker.epoch) return;
+        if (phase == MovePhase.NONE && now.phase() == MovePhase.NONE && now.lean() != Integer.signum(lean)) {
+            now = now.withLean(cannotMove(player) ? 0 : lean);
+            player.setData(MoveAttachments.SNAPSHOT, now);
+            tracker.dirty = true;
+        }
         chain = phase == MovePhase.NONE ? 0 : Math.clamp(chain, 0, MAX_CHAIN);
         if (phase == now.phase() && chain == now.chainCount()) return;
         if (phase != MovePhase.NONE && (!now.enabled() || cannotMove(player))) {
@@ -103,7 +110,7 @@ public final class ServerMovement {
                 return;
             }
         }
-        change(player, tracker, now.withPhase(phase, chain));
+        change(player, tracker, now.withPhase(phase, chain).withLean(lean));
     }
 
     /** Called for every packet sent to a player: spots motion the client did not cause itself. */
@@ -144,7 +151,6 @@ public final class ServerMovement {
         MovementTuning t = MoveConfig.tuning();
         int limit = switch (phase) {
             case SLIDE -> t.slideMaxTicks();
-            case PRONE -> t.proneRecoveryTicks();
             default -> Integer.MAX_VALUE - PHASE_SLACK;
         };
         // A slide may go on for as long as it goes downhill.

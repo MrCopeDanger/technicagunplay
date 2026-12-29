@@ -38,8 +38,10 @@ class MovementValidatorTest {
         assertFalse(ok(PRONE, DIVE, 0, 0, 1, true));
         assertTrue(ok(DIVE, PRONE, 0, 0, 1, true));
         for (MovePhase p : new MovePhase[] {NONE, SLIDE, AIR}) assertFalse(ok(p, PRONE, 0, 0, 1, true));
-        assertFalse(ok(DIVE, SLIDE, 0, 0, 1, true));
-        assertFalse(ok(PRONE, AIR, 0, 0, 1, true));
+        assertTrue(ok(DIVE, SLIDE, 0, 0, 1, true));
+        assertFalse(ok(DIVE, SLIDE, 0, 0, 0.3, true));
+        assertTrue(ok(DIVE, AIR, 0, 0, 1, true));
+        assertFalse(ok(PRONE, AIR, 0, 0, 0.3, true));
     }
 
     @Test void anyPhaseMayEnd() {

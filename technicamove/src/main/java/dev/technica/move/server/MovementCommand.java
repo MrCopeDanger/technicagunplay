@@ -47,7 +47,7 @@ final class MovementCommand {
     private static int get(CommandContext<CommandSourceStack> c) {
         String name = StringArgumentType.getString(c, "setting");
         try {
-            say(c, name + " = " + MoveConfig.get(name));
+            say(c, name + " = " + MoveConfig.get(name) + "\n" + MoveConfig.describe(name));
             return 1;
         } catch (IllegalArgumentException e) {
             return fail(c, e.getMessage());
@@ -60,6 +60,7 @@ final class MovementCommand {
             String before = MoveConfig.get(name);
             MoveConfig.set(name, StringArgumentType.getString(c, "value"));
             c.getSource().sendSuccess(() -> Component.literal(name + ": " + before + " -> " + MoveConfig.get(name)), true);
+            say(c, MoveConfig.describe(name));
             return 1;
         } catch (IllegalArgumentException e) {
             return fail(c, e.getMessage());

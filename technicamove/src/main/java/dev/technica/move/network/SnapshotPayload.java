@@ -16,8 +16,9 @@ record SnapshotPayload(int entityId, int epoch, MovementSnapshot snapshot) imple
         StatePayload.writePhase(buf, p.snapshot.phase());
         buf.writeVarInt(p.snapshot.chainCount());
         buf.writeBoolean(p.snapshot.fallbackAiming());
+        buf.writeByte(p.snapshot.lean());
     }, buf -> new SnapshotPayload(buf.readVarInt(), buf.readVarInt(),
-            new MovementSnapshot(buf.readBoolean(), StatePayload.readPhase(buf), buf.readVarInt(), buf.readBoolean())));
+            new MovementSnapshot(buf.readBoolean(), StatePayload.readPhase(buf), buf.readVarInt(), buf.readBoolean(), buf.readByte())));
 
     @Override
     public Type<SnapshotPayload> type() { return TYPE; }

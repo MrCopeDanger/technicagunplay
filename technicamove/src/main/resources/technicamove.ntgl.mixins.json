@@ -4,6 +4,6 @@
   "package": "dev.technica.move.compat.ntgl.mixin",
   "plugin": "dev.technica.move.compat.ntgl.NtglMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["BoundingBoxManagerMixin"],
+  "mixins": ["BoundingBoxManagerMixin", "ProjectileEntityMixin"],
   "injectors": { "defaultRequire": 0 }
 }

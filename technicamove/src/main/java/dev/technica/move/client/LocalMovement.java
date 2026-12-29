@@ -44,7 +44,7 @@ public final class LocalMovement {
 
     // Input as asked for this tick, without vanilla's sneak and item-use slowdown.
     private static float left, forward;
-    private static boolean jumpHeld, crouchHeld, crouchWasHeld, crouchPressed;
+    private static boolean jumpHeld, jumpWasHeld, jumpTapped, crouchHeld, crouchWasHeld, crouchPressed;
 
     private static Vec2d wishDir = Vec2d.ZERO;
     private static boolean steppedThisTick;
@@ -67,6 +67,8 @@ public final class LocalMovement {
         left = scale > 1.0E-3F ? input.leftImpulse / scale : 0;
         forward = scale > 1.0E-3F ? input.forwardImpulse / scale : 0;
         jumpHeld = input.jumping;
+        jumpTapped = jumpHeld && !jumpWasHeld;
+        jumpWasHeld = jumpHeld;
         crouchHeld = input.shiftKeyDown;
         // With "toggle sneak" every press flips the key, so both edges are presses.
         boolean toggle = Minecraft.getInstance().options.toggleCrouch().get();
@@ -105,20 +107,26 @@ public final class LocalMovement {
         }
 
         int chainBefore = STATE.chainCount;
+        MovePhase phaseBefore = STATE.phase;
         double downhill = downhill(player, velocity);
+        boolean aiming = MovementApi.isAiming(player);
         MoveResult result = MovementEngine.step(STATE, new MoveInput(
                 velocity, wishDir, facing, sprintSpeed,
                 wantsSprint(player), crouchPressed, crouchHeld || toggledSlide,
-                jumpHeld && player.onGround(), divePressed,
-                MovementApi.isAiming(player), player.onGround(), downhill, canMove), tuning);
+                jumpHeld && player.onGround(), jumpTapped, divePressed, TechnicaMoveClient.DIVE.isDown(),
+                aiming, player.onGround(), downhill, canMove), tuning);
 
+        if (phaseBefore != MovePhase.NONE && result.horizontal() == null && canMove) {
+            // Hand the speed over to vanilla, which has already taken its ground friction off the motion.
+            player.setDeltaMovement(velocity.x(), player.getDeltaMovement().y, velocity.z());
+        }
         apply(player, result, facing, tuning, canMove);
         if (STATE.phase == MovePhase.SLIDE && downhill > 0 && result.horizontal() != null) {
             // Press the slide onto the slope, or it flies off the first step of a staircase.
             Vec3 v = player.getDeltaMovement();
             player.setDeltaMovement(v.x, Math.min(v.y, -downhill * result.horizontal().length() - 0.1), v.z);
         }
-        publish(player, before);
+        publish(player, before, aiming && canMove ? TechnicaMoveClient.leanInput() : 0);
         fireEvents(player, result, chainBefore);
     }
 
@@ -151,12 +159,12 @@ public final class LocalMovement {
     }
 
     /** Writes the engine state to the attachment and tells the server if anything changed. */
-    private static void publish(LocalPlayer player, MovementSnapshot before) {
-        MovementSnapshot now = MovementApi.get(player).withPhase(STATE.phase, STATE.chainCount);
+    private static void publish(LocalPlayer player, MovementSnapshot before, int lean) {
+        MovementSnapshot now = MovementApi.get(player).withPhase(STATE.phase, STATE.chainCount).withLean(lean);
         if (now.equals(before)) return;
         player.setData(MoveAttachments.SNAPSHOT, now);
         PoseController.apply(player);
-        MoveNetwork.sendState(now.phase(), now.chainCount(), now.fallbackAiming());
+        MoveNetwork.sendState(now.phase(), now.chainCount(), now.fallbackAiming(), now.lean());
     }
 
     private static void fireEvents(LocalPlayer player, MoveResult result, int chainBefore) {
@@ -182,7 +190,7 @@ public final class LocalMovement {
             if (STATE.phase != MovePhase.NONE) {
                 MovementSnapshot before = MovementApi.get(player);
                 STATE.reset();
-                publish(player, before);
+                publish(player, before, 0);
             }
         }
         steppedThisTick = false;
@@ -260,14 +268,19 @@ public final class LocalMovement {
         realVelocity = wishDir = Vec2d.ZERO;
         motionAtTickEnd = Vec3.ZERO;
         steppedThisTick = false;
-        crouchWasHeld = true;
+        crouchWasHeld = jumpWasHeld = true;
     }
 
     // ---- Questions asked by the mixins ----
 
-    /** Our own moves are running: crouch means "slide" and not "sneak". */
+    /** Our own moves are running or a slide is queued: crouch means "slide" and not "sneak". */
     public static boolean suppressesSneak(LocalPlayer player) {
-        return player == owner && STATE.phase != MovePhase.NONE;
+        return player == owner && (STATE.phase != MovePhase.NONE || slideQueued(player));
+    }
+
+    /** Crouch went down in the air. The first tick counts too: the engine only hears of the press after vanilla did. */
+    private static boolean slideQueued(LocalPlayer player) {
+        return (STATE.slideBuffer > 0 || crouchPressed && !player.onGround()) && canMove(player);
     }
 
     /** Aiming, using an item or letting go of the stick must not end the sprint under a slide. */

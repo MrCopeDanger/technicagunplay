@@ -23,7 +23,8 @@ class MovementEngineTest {
                 d.maxHorizontalSpeed(), d.sidewaysSprintMultiplier(), d.backwardSprintMultiplier(), bonus, accel,
                 d.slideBufferTicks(), d.slideMinStartSpeed(), d.slideEndSpeed(), d.slideSteerDegrees(),
                 d.airSteerDegrees(), d.diveBoost(), d.diveUpwardSpeed(), d.proneRecoveryTicks(), d.proneFriction(),
-                d.slideHeight(), d.slideEyeHeight(), d.speedTolerance());
+                d.slideHeight(), d.slideEyeHeight(), d.speedTolerance(),
+                d.diveDrag(), d.proneCrawlSpeed(), d.leanDistance());
     }
 
     // Slide
@@ -284,12 +285,85 @@ class MovementEngineTest {
     }
 
     @ParameterizedTest @ValueSource(ints = {0, 1, 2, 3, 4})
-    void bufferedPressCountsOnLanding(int early) {
+    void pressAfterLandingCountsInsideTheWindow(int late) {
+        sim.airborne(true);
+        sim.onGround = true;
+        for (int i = 0; i < late; i++) sim.step();
+        sim.press = true;
+        assertTrue(sim.step().signals().contains(Signal.CHAIN));
+    }
+
+    @ParameterizedTest @ValueSource(ints = {0, 1, 5, 12})
+    void pressInTheAirWaitsForTheLanding(int early) {
         sim.airborne(true);
         sim.press = true;
         for (int i = 0; i < early; i++) sim.step();
         sim.onGround = true;
-        assertEquals(early <= t.slideBufferTicks(), sim.step().signals().contains(Signal.CHAIN));
+        assertTrue(sim.step().signals().contains(Signal.CHAIN));
+    }
+
+    @Test void tapInTheAirGivesAFullSlide() {
+        sim.onGround = false;
+        sim.press = true;
+        for (int i = 0; i < 10; i++) sim.step();
+        sim.onGround = true;
+        sim.step();
+        for (int i = 0; i < t.slideMaxTicks() - 1; i++) { assertEquals(SLIDE, sim.phase()); sim.step(); }
+    }
+
+    @Test void queuedSlideOutlastsTheCooldown() {
+        sim.startSlide();
+        sim.held = false;
+        while (sim.phase() == SLIDE) sim.step();
+        sim.velocity = new Vec2d(S, 0);
+        sim.press = true;
+        for (int i = 0; i < t.slideCooldownTicks(); i++) sim.step();
+        assertEquals(SLIDE, sim.phase());
+    }
+
+    @Test void slowLandingDropsTheQueuedSlide() {
+        sim.onGround = false;
+        sim.press = sim.held = true;
+        sim.step();
+        sim.velocity = Vec2d.ZERO;
+        sim.onGround = true;
+        for (int i = 0; i <= t.slideBufferTicks(); i++) sim.step();
+        assertEquals(NONE, sim.phase());
+        assertEquals(0, sim.state.slideBuffer);
+    }
+
+    @Test void jumpTappedInTheAirJumpsOnLanding() {
+        sim.onGround = false;
+        sim.tap = true;
+        for (int i = 0; i < 20; i++) assertFalse(sim.step().jump());
+        sim.onGround = true;
+        assertTrue(sim.step().jump());
+        assertFalse(sim.step().jump());
+    }
+
+    @Test void slideThenJumpInTheAirDoesBoth() {
+        sim.onGround = false;
+        sim.press = true;
+        sim.step();
+        sim.tap = true;
+        sim.step();
+        sim.onGround = true;
+        assertTrue(sim.step().signals().contains(Signal.SLIDE_START));
+        boolean jumped = false;
+        for (int i = 0; i < 4 && !jumped; i++) jumped = sim.step().jump();
+        assertTrue(jumped);
+        assertEquals(AIR, sim.phase());
+    }
+
+    @Test void slidePressReplacesAQueuedJump() {
+        sim.onGround = false;
+        sim.tap = true;
+        sim.step();
+        sim.press = sim.held = true;
+        sim.step();
+        sim.onGround = true;
+        for (int i = 0; i < 6; i++) assertFalse(sim.step().jump());
+        assertEquals(SLIDE, sim.phase());
     }
 
     @Test void bufferWorksForAnOrdinaryJump() {
@@ -344,9 +418,9 @@ class MovementEngineTest {
         double v = sim.speed();
         sim.onGround = true;
         assertEquals(EnumSet.of(Signal.PRONE_START), sim.step().signals());
-        assertEquals(v * 0.85, sim.speed(), EPS);
+        assertEquals(v * t.proneFriction(), sim.speed(), EPS);
         for (int i = 1; i < t.proneRecoveryTicks(); i++) {
-            sim.press = sim.divePress = true;
+            sim.divePress = true;
             sim.step();
             assertEquals(PRONE, sim.phase());
         }
@@ -354,6 +428,66 @@ class MovementEngineTest {
         assertEquals(EnumSet.of(Signal.PRONE_END), r.signals());
         assertNull(r.horizontal());
         assertEquals(NONE, sim.phase());
+    }
+
+    @Test void crouchWhileStillFastSlidesOutOfProne() {
+        land();
+        sim.step();
+        assertEquals(PRONE, sim.phase());
+        assertEquals(EnumSet.of(Signal.PRONE_END, Signal.SLIDE_START), sim.startSlide().signals());
+    }
+
+    private void land() {
+        sim.onGround = false;
+        sim.divePress = true;
+        sim.step();
+        for (int i = 0; i < 9; i++) sim.step();
+        sim.onGround = true;
+    }
+
+    @Test void diveKeepsItsMomentum() {
+        land();
+        assertTrue(sim.speed() > 1.1, "in the air");
+        for (int i = 0; i < 5; i++) sim.step();
+        assertTrue(sim.speed() > 0.8, "on the belly: " + sim.speed());
+    }
+
+    @Test void holdingDiveStaysProneAndCrawls() {
+        sim.diveHeld = true;
+        land();
+        for (int i = 0; i < 200; i++) { sim.step(); assertEquals(PRONE, sim.phase()); }
+        assertEquals(t.proneCrawlSpeed(), sim.speed(), EPS);
+        sim.wish = new Vec2d(0, 1);
+        sim.step();
+        assertEquals(t.proneCrawlSpeed() * S, sim.velocity.z(), EPS);
+        sim.wish = Vec2d.ZERO;
+        sim.step();
+        assertEquals(0, sim.speed(), EPS);
+        sim.diveHeld = false;
+        sim.step();
+        assertEquals(NONE, sim.phase());
+    }
+
+    @Test void slideQueuedInADive() {
+        sim.onGround = false;
+        sim.divePress = true;
+        sim.step();
+        sim.press = true;
+        sim.step();
+        sim.onGround = true;
+        assertEquals(EnumSet.of(Signal.PRONE_END, Signal.SLIDE_START), sim.step().signals());
+        assertEquals(SLIDE, sim.phase());
+    }
+
+    @Test void jumpQueuedInADive() {
+        sim.onGround = false;
+        sim.divePress = true;
+        sim.step();
+        sim.tap = true;
+        sim.step();
+        sim.onGround = true;
+        assertTrue(sim.step().jump());
+        assertEquals(AIR, sim.phase());
     }
 
     @Test void diveNeedsAir() {

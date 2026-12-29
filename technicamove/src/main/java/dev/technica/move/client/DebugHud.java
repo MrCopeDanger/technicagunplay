@@ -24,6 +24,7 @@ final class DebugHud implements LayeredDraw.Layer {
                 "chain " + s.chainCount + (s.chainPrimed ? "  PRIMED" : ""),
                 "window " + s.chainWindow + "t",
                 "cooldown " + s.cooldown + "t",
+                "next " + (s.slideBuffer > 0 ? s.jumpQueued ? "SLIDE JUMP" : "SLIDE" : s.jumpQueued ? "JUMP" : "-"),
         };
         int y = g.guiHeight() / 2 - lines.length * 5;
         for (String line : lines) {

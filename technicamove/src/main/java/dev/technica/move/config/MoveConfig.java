@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,37 +31,41 @@ public final class MoveConfig {
     private static final RecordComponent[] FIELDS = MovementTuning.class.getRecordComponents();
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
     private static final Map<String, ModConfigSpec.ConfigValue<?>> VALUES = new LinkedHashMap<>();
+    private static final Map<String, String> COMMENTS = new HashMap<>();
 
     static {
         BUILDER.comment("Movement tuning. Speeds are multiples of sprint speed, times are ticks (20 per second).",
                 "Changes apply without a restart, on save or with /movement reload.");
         num("slideBoost", 0.5, 4, "Speed at the start of a slide");
-        num("slideFriction", 0.5, 1, "Part of the speed kept every tick of a slide");
+        num("slideFriction", 0.5, 1, "Part of the speed KEPT every tick of a slide. 1 loses none, lower stops you sooner");
         num("slideMaxTicks", 1, 200, "Longest slide");
         num("slideCooldownTicks", 0, 200, "Wait between slides. Ignored on a successful chain");
         num("slideJumpRetention", 0, 1.5, "Part of the slide speed kept by a slide jump");
-        num("airDrag", 0.5, 1, "Part of the speed kept every tick in the air after a slide jump");
-        num("airDragWhileAiming", 0.5, 1, "Same, while aiming");
+        num("airDrag", 0.5, 1, "Part of the speed KEPT every tick in the air after a slide jump. 1 loses none, 0.5 halves it every tick");
+        num("airDragWhileAiming", 0.5, 1, "Same as airDrag, while aiming");
         num("chainWindowTicks", 0, 40, "Ticks after landing in which a slide still chains");
         num("chainBoost", 0.5, 2, "Speed multiplier on a chained slide");
-        num("maxHorizontalSpeed", 1, 5, "Speed cap");
+        num("maxHorizontalSpeed", 1, 5, "Speed cap. No boost goes past it");
         num("sidewaysSprintMultiplier", 0.1, 1.5, "Sprint speed when moving sideways");
         num("backwardSprintMultiplier", 0.1, 1.5, "Sprint speed when moving backward");
         VALUES.put("slopeBonus", BUILDER.comment("Downhill slides gain speed, up to the cap")
                 .define("slopeBonus", MovementTuning.DEFAULT.slopeBonus()));
         num("slopeAccel", 0, 0.5, "Speed gained per tick on a one block per block slope");
-        num("slideBufferTicks", 0, 20, "How early before landing a slide press still counts");
+        num("slideBufferTicks", 0, 20, "How long a slide press waits on the ground. Pressed in the air it waits for the landing");
         num("slideMinStartSpeed", 0, 2, "Slowest speed that can start a slide");
         num("slideEndSpeed", 0, 2, "A slide ends below this speed");
         num("slideSteerDegrees", 0, 45, "Steering per tick while sliding, degrees");
         num("airSteerDegrees", 0, 45, "Steering per tick in the air, degrees");
         num("diveBoost", 0.5, 4, "Speed at the start of a dive");
         num("diveUpwardSpeed", 0, 1, "Upward speed of a dive, blocks per tick");
-        num("proneRecoveryTicks", 0, 100, "Time spent prone after a dive lands");
-        num("proneFriction", 0, 1, "Part of the speed kept every tick while prone");
+        num("proneRecoveryTicks", 0, 100, "Shortest time prone after a dive lands. Holding dive stays prone longer");
+        num("proneFriction", 0, 1, "Part of the speed KEPT every tick while sliding on the belly. 1 loses none");
         num("slideHeight", 0.6, 1.5, "Hitbox height while sliding, blocks");
         num("slideEyeHeight", 0.2, 1.4, "Eye height while sliding, blocks");
         num("speedTolerance", 0, 2, "Slack over the speed cap before the server corrects a player (0.15 is 15%)");
+        num("diveDrag", 0.5, 1, "Part of the speed KEPT every tick in the air during a dive. 1 loses none");
+        num("proneCrawlSpeed", 0, 1, "Crawling speed while prone");
+        num("leanDistance", 0, 0.6, "How far a peek moves your view and shots sideways, blocks");
         int i = 0;
         for (String name : VALUES.keySet())
             if (i >= FIELDS.length || !FIELDS[i++].getName().equals(name))
@@ -120,6 +125,15 @@ public final class MoveConfig {
         var value = VALUES.get(setting);
         if (value == null) throw new IllegalArgumentException("Unknown setting: " + setting);
         return String.valueOf(value.get());
+    }
+
+    /** What a setting does and its default, for people changing it in game. */
+    public static String describe(String setting) {
+        String text = COMMENTS.getOrDefault(setting, "");
+        if (setting.endsWith("Boost") && !setting.equals("chainBoost")
+                && Double.parseDouble(get(setting)) > local.maxHorizontalSpeed())
+            text += ". Limited to maxHorizontalSpeed, now " + local.maxHorizontalSpeed();
+        return text + " (default " + VALUES.get(setting).getDefault() + ")";
     }
 
     /** Like get, for keys from the file that may not be settings at all. */
@@ -216,6 +230,7 @@ public final class MoveConfig {
             throw new IllegalStateException(e);
         }
         BUILDER.comment(comment);
+        COMMENTS.put(name, comment);
         VALUES.put(name, fallback instanceof Integer n
                 ? BUILDER.defineInRange(name, n, (int) min, (int) max)
                 : BUILDER.defineInRange(name, (double) fallback, min, max));

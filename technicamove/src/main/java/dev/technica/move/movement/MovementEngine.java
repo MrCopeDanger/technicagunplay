@@ -29,7 +29,11 @@ public final class MovementEngine {
         }
         if (state.cooldown > 0) state.cooldown--;
         // One extra because the buffer ticks down below: a press counts now and for slideBufferTicks more ticks.
-        if (in.slidePressed()) state.slideBuffer = t.slideBufferTicks() + 1;
+        if (in.slidePressed()) {
+            state.slideBuffer = t.slideBufferTicks() + 1;
+            state.jumpQueued = false;
+        }
+        if (in.jumpTapped() && !in.onGround()) state.jumpQueued = true;
         state.phaseTicks++;
 
         MoveResult result = switch (state.phase) {
@@ -40,14 +44,23 @@ public final class MovementEngine {
             case PRONE -> prone(state, in, t, signals);
         };
 
-        if (state.slideBuffer > 0) state.slideBuffer--;
+        // A press in the air waits for the landing, and for the end of the cooldown.
+        if (state.slideBuffer > 0 && in.onGround() && state.cooldown == 0) state.slideBuffer--;
         state.wasOnGround = in.onGround();
         return result;
     }
 
     private static MoveResult none(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
         if (!in.onGround()) return in.divePressed() ? startDive(state, in, t, signals) : vanilla(signals);
-        return canSlide(state, in, t, false) ? startSlide(state, in, t, false, signals) : vanilla(signals);
+        if (canSlide(state, in, t, false)) return startSlide(state, in, t, false, signals);
+        return groundJump(state, in, signals);
+    }
+
+    /** Leaves the ground to vanilla, with the jump that was queued in the air. A held key jumps by itself. */
+    private static MoveResult groundJump(MovementState state, MoveInput in, EnumSet<Signal> signals) {
+        boolean jump = state.jumpQueued && !in.jumpPressed();
+        state.jumpQueued = false;
+        return new MoveResult(null, Double.NaN, jump, signals);
     }
 
     private static MoveResult slide(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
@@ -59,21 +72,30 @@ public final class MovementEngine {
             return air(state, in, t, signals);
         }
         double speed = in.velocity().length();
-        if (in.jumpPressed()) {
+        // Needs a fresh press: a key held since before the slide would end it at once.
+        if (in.onGround() && (in.jumpTapped() || state.jumpQueued && state.phaseTicks >= MIN_SLIDE_TICKS)) {
             endSlide(state, t, signals);
-            enter(state, MovePhase.AIR);
-            return new MoveResult(move(in.velocity(), speed * t.slideJumpRetention(), in, t), Double.NaN, true, signals);
+            return launch(state, in, t, signals);
         }
+        if (in.slideHeld()) state.slideCommitted = false;
 
         double slope = in.downhill() < 0 || t.slopeBonus() ? t.slopeAccel() * in.downhill() * in.sprintSpeed() : 0;
         speed = speed * t.slideFriction() + slope;
         boolean timedOut = state.phaseTicks >= t.slideMaxTicks() && !clearlyDownhill;
-        boolean released = !in.slideHeld() && state.phaseTicks >= MIN_SLIDE_TICKS;
+        boolean released = !in.slideHeld() && !state.slideCommitted && state.phaseTicks >= MIN_SLIDE_TICKS;
         if (timedOut || released || speed < t.slideEndSpeed() * in.sprintSpeed()) {
             endSlide(state, t, signals);
             return toNone(state, signals);
         }
         return travel(move(steer(in.velocity(), in.wishDir(), t.slideSteerDegrees()), speed, in, t), signals);
+    }
+
+    /** Jump and carry the speed into phase AIR. */
+    private static MoveResult launch(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
+        state.jumpQueued = false;
+        enter(state, MovePhase.AIR);
+        double speed = in.velocity().length() * t.slideJumpRetention();
+        return new MoveResult(move(in.velocity(), speed, in, t), Double.NaN, true, signals);
     }
 
     private static MoveResult air(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
@@ -92,34 +114,60 @@ public final class MovementEngine {
     /** On the ground in phase AIR: the landing tick, or waiting in the chain window. */
     private static MoveResult land(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
         if (!state.chainPrimed) {
-            return canSlide(state, in, t, false) ? startSlide(state, in, t, false, signals) : toNone(state, signals);
+            if (canSlide(state, in, t, false)) return startSlide(state, in, t, false, signals);
+            toNone(state, signals);
+            return groundJump(state, in, signals);
         }
         if (canSlide(state, in, t, true)) return startSlide(state, in, t, true, signals);
 
         // The landing tick opens the window; later ticks use it up.
         state.chainWindow = state.chainWindow == 0 ? t.chainWindowTicks() : state.chainWindow - 1;
         boolean tooSlow = in.velocity().length() < t.slideMinStartSpeed() * in.sprintSpeed();
-        if (state.chainWindow <= 0 || tooSlow || in.jumpPressed()) return toNone(state, signals);
+        if (state.chainWindow <= 0 || tooSlow || in.jumpPressed() || state.jumpQueued) {
+            toNone(state, signals);
+            return groundJump(state, in, signals);
+        }
         return travel(move(in.velocity(), in.velocity().length(), in, t), signals);
     }
 
     private static MoveResult dive(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
-        double friction = t.airDrag();
-        if (in.onGround()) {
-            enter(state, MovePhase.PRONE);
-            signals.add(Signal.PRONE_START);
-            friction = t.proneFriction();
+        if (!in.onGround()) return travel(move(in.velocity(), in.velocity().length() * t.diveDrag(), in, t), signals);
+        if (fastSlide(state, in, t)) return slideFromBelly(state, in, t, signals);
+        if (state.jumpQueued) {
+            signals.add(Signal.PRONE_END);
+            return launch(state, in, t, signals);
         }
-        return travel(move(in.velocity(), in.velocity().length() * friction, in, t), signals);
+        enter(state, MovePhase.PRONE);
+        signals.add(Signal.PRONE_START);
+        return travel(move(in.velocity(), in.velocity().length() * t.proneFriction(), in, t), signals);
     }
 
+    /** Slides on the belly, then crawls for as long as dive is held. */
     private static MoveResult prone(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
-        if (state.phaseTicks >= t.proneRecoveryTicks()) {
+        if (!in.onGround()) return travel(move(in.velocity(), in.velocity().length() * t.diveDrag(), in, t), signals);
+        if (fastSlide(state, in, t)) return slideFromBelly(state, in, t, signals);
+        boolean jump = in.jumpTapped() || state.jumpQueued;
+        if (state.phaseTicks >= t.proneRecoveryTicks() && (jump || !in.diveHeld())) {
             signals.add(Signal.PRONE_END);
-            return toNone(state, signals);
+            toNone(state, signals);
+            state.jumpQueued = jump;
+            return groundJump(state, in, signals);
         }
-        double friction = in.onGround() ? t.proneFriction() : t.airDrag();
-        return travel(move(in.velocity(), in.velocity().length() * friction, in, t), signals);
+        double speed = in.velocity().length() * t.proneFriction();
+        double crawl = t.proneCrawlSpeed() * in.sprintSpeed() * Math.min(1, in.wishDir().length());
+        return speed > t.proneCrawlSpeed() * in.sprintSpeed()
+                ? travel(move(steer(in.velocity(), in.wishDir(), t.airSteerDegrees()), speed, in, t), signals)
+                : travel(move(in.wishDir(), crawl, in, t), signals);
+    }
+
+    /** A crouch press during a dive. The dive already took a sprint or a slide, so only the speed counts. */
+    private static boolean fastSlide(MovementState state, MoveInput in, MovementTuning t) {
+        return state.cooldown == 0 && canSlide(state, in, t, true);
+    }
+
+    private static MoveResult slideFromBelly(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
+        signals.add(Signal.PRONE_END);
+        return startSlide(state, in, t, false, signals);
     }
 
     /**
@@ -142,6 +190,7 @@ public final class MovementEngine {
         state.chainCount = chain ? state.chainCount + 1 : 0;
         state.slideBuffer = 0;
         state.slideAirTicks = 0;
+        state.slideCommitted = !in.slideHeld();
         enter(state, MovePhase.SLIDE);
         signals.add(Signal.SLIDE_START);
         return travel(move(direction(in), speed, in, t), signals);
@@ -151,6 +200,7 @@ public final class MovementEngine {
         double speed = Math.max(t.diveBoost() * in.sprintSpeed(), in.velocity().length());
         state.chainCount = 0;
         state.slideBuffer = 0;
+        state.jumpQueued = false;
         enter(state, MovePhase.DIVE);
         signals.add(Signal.DIVE);
         return new MoveResult(move(direction(in), speed, in, t), t.diveUpwardSpeed(), false, signals);

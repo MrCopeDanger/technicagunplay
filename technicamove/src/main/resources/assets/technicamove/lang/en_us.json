@@ -1,1 +1,1 @@
-{ "key.categories.technicamove": "Technica Move", "key.technicamove.dive": "Dive", "key.technicamove.debug_hud": "Movement debug HUD" }
+{ "key.categories.technicamove": "Technica Move", "key.technicamove.dive": "Dive (hold to stay prone)", "key.technicamove.lean_left": "Peek left (while aiming)", "key.technicamove.lean_right": "Peek right (while aiming)", "key.technicamove.debug_hud": "Movement debug HUD" }

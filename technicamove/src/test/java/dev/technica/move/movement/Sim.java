@@ -10,15 +10,15 @@ final class Sim {
     MovementTuning t = MovementTuning.DEFAULT;
     final MovementState state = new MovementState();
     Vec2d velocity = new Vec2d(S, 0), wish = X, facing = X;
-    boolean sprinting = true, press, held, jump, divePress, aiming, onGround = true, canMove = true;
+    boolean sprinting = true, press, held, jump, tap, divePress, diveHeld, aiming, onGround = true, canMove = true;
     double downhill, y, vy, distance;
     int ticks;
 
     /** One engine step with the ground flag exactly as set. Presses last one tick. */
     MoveResult step() {
         MoveResult r = MovementEngine.step(state, new MoveInput(velocity, wish, facing, S, sprinting, press, held, jump,
-                divePress, aiming, onGround, downhill, canMove), t);
-        press = jump = divePress = false;
+                jump || tap, divePress, diveHeld, aiming, onGround, downhill, canMove), t);
+        press = jump = tap = divePress = false;
         if (r.horizontal() != null) velocity = r.horizontal();
         return r;
     }

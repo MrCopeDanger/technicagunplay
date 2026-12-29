@@ -8,14 +8,15 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /** Client to server: the local player's state changed. The epoch is that of the last correction the client saw. */
-record StatePayload(int epoch, MovePhase phase, int chainCount, boolean fallbackAiming) implements CustomPacketPayload {
+record StatePayload(int epoch, MovePhase phase, int chainCount, boolean fallbackAiming, int lean) implements CustomPacketPayload {
     static final Type<StatePayload> TYPE = new Type<>(TechnicaMove.id("state"));
     static final StreamCodec<FriendlyByteBuf, StatePayload> CODEC = StreamCodec.of((buf, p) -> {
         buf.writeVarInt(p.epoch);
         writePhase(buf, p.phase);
         buf.writeVarInt(p.chainCount);
         buf.writeBoolean(p.fallbackAiming);
-    }, buf -> new StatePayload(buf.readVarInt(), readPhase(buf), buf.readVarInt(), buf.readBoolean()));
+        buf.writeByte(p.lean);
+    }, buf -> new StatePayload(buf.readVarInt(), readPhase(buf), buf.readVarInt(), buf.readBoolean(), buf.readByte()));
 
     private static final MovePhase[] PHASES = MovePhase.values();
 

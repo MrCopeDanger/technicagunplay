@@ -5,6 +5,7 @@ import dev.technica.move.TechnicaMove;
 import dev.technica.move.api.MovePhase;
 import dev.technica.move.api.MovementApi;
 import dev.technica.move.config.MoveConfig;
+import dev.technica.move.movement.Lean;
 import dev.technica.move.movement.MovementTuning;
 import dev.technica.move.movement.PoseController;
 import dev.technica.move.server.ServerMovement;
@@ -15,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -76,9 +78,50 @@ public final class MovementGameTests {
         done(h, p);
     }
 
+    /** Holding dive keeps a player prone for as long as they like; the server must not call that stuck. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void longProneIsAllowed(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        h.runAfterDelay(30, () -> force(p, MovePhase.PRONE));
+        h.runAfterDelay(150, () -> {
+            h.assertTrue(MovementApi.get(p).phase() == MovePhase.PRONE, "pulled out of prone");
+            done(h, p);
+        });
+    }
+
+    /** The view and the shots move sideways, the body stays. A wall in the way shortens the peek. */
+    @GameTest(template = ARENA)
+    public static void peekMovesTheEyes(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        p.setYRot(0); // looking south, so right is west
+        Vec3 eyes = p.getEyePosition();
+        var body = p.getBoundingBox();
+        peek(p, 1);
+        double full = MoveConfig.tuning().leanDistance();
+        h.assertTrue(Math.abs(p.getEyePosition().x - (eyes.x - full)) < 0.01, "right: " + p.getEyePosition().subtract(eyes));
+        h.assertTrue(p.getBoundingBox().equals(body), "the body moved");
+        peek(p, -1);
+        h.assertTrue(Math.abs(p.getEyePosition().x - (eyes.x + full)) < 0.01, "left: " + p.getEyePosition().subtract(eyes));
+        h.setBlock(new BlockPos(4, 3, 3), Blocks.STONE); // half a block to the left
+        peek(p, -1);
+        double left = p.getEyePosition().x - eyes.x;
+        h.assertTrue(left > 0.2 && left < 0.35, "through the wall: " + left);
+        peek(p, 0);
+        h.assertTrue(p.getEyePosition().equals(eyes), "did not come back");
+        peek(p, 1);
+        force(p, MovePhase.SLIDE);
+        h.assertTrue(MovementApi.get(p).lean() == 0, "peeking in a slide");
+        done(h, p);
+    }
+
+    private static void peek(ServerPlayer p, int side) {
+        p.setData(MoveAttachments.SNAPSHOT, MovementApi.get(p).withLean(side));
+        for (int i = 0; i < 10; i++) Lean.onTick(new PlayerTickEvent.Post(p));
+    }
+
     /** The first corrected state raises the epoch, so the test finds the current one by trying. */
     private static void report(ServerPlayer p, MovePhase phase) {
-        for (int epoch = 0; epoch < 8; epoch++) ServerMovement.receive(p, epoch, phase, 0, false);
+        for (int epoch = 0; epoch < 8; epoch++) ServerMovement.receive(p, epoch, phase, 0, false, 0);
     }
 
     @GameTest(template = ARENA)

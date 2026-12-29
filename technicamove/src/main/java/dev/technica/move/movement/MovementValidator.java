@@ -20,7 +20,7 @@ public final class MovementValidator {
             case NONE -> toChain <= fromChain;
             case SLIDE -> {
                 if (from == MovePhase.SLIDE && toChain == fromChain) yield true;
-                if (from == MovePhase.DIVE || !fastEnough) yield false;
+                if (!fastEnough) yield false;
                 if (toChain == 0) yield true;
                 // From SLIDE, the AIR between the two slides was missed.
                 yield (from == MovePhase.AIR || from == MovePhase.SLIDE)
@@ -28,8 +28,7 @@ public final class MovementValidator {
             }
             case AIR -> toChain <= fromChain && switch (from) {
                 case SLIDE, AIR -> true;
-                case NONE -> fastEnough; // a one-tick slide was missed
-                case DIVE, PRONE -> false;
+                case NONE, DIVE, PRONE -> fastEnough; // a one-tick slide was missed, or a jump queued during a dive
             };
             case DIVE -> toChain == 0
                     && (from == MovePhase.DIVE || from != MovePhase.PRONE && recentlyAirborne);
