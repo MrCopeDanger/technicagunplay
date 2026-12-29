@@ -4,9 +4,7 @@ import dev.technica.move.MoveAttachments;
 import dev.technica.move.config.MoveConfig;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -17,8 +15,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class Lean {
     /** Part of a full lean covered per tick. */
     private static final float STEP = 0.25F;
-    /** Room kept between the eyes and a wall, so the camera never looks inside a block. */
-    private static final double MARGIN = 0.2;
+    /** Size of the free space the eyes need, so the camera never looks inside a block. */
+    private static final double ROOM = 0.3;
+    private static final double CHECK_STEP = 0.05;
 
     private float now, old;
     /** Sideways distance after walls, blocks. Positive is right. */
@@ -37,14 +36,20 @@ public final class Lean {
         lean.offset = lean.now == 0 ? 0 : clear(player, lean.now * MoveConfig.tuning().leanDistance());
     }
 
+    /**
+     * Goes sideways in small steps until something is in the way. A box and not a line, because the camera would see
+     * into a corner that a line just misses.
+     */
     private static double clear(Player player, double wanted) {
         Vec3 eyes = new Vec3(player.getX(), player.getEyeY(), player.getZ());
-        double side = Math.signum(wanted), distance = Math.abs(wanted);
-        Vec3 to = eyes.add(right(player.getYRot()).scale(side * (distance + MARGIN)));
-        BlockHitResult hit = player.level().clip(
-                new ClipContext(eyes, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        if (hit.getType() == HitResult.Type.MISS) return wanted;
-        return side * Mth.clamp(hit.getLocation().distanceTo(eyes) - MARGIN, 0, distance);
+        Vec3 side = right(player.getYRot()).scale(Math.signum(wanted));
+        double distance = Math.abs(wanted), free = 0;
+        while (free < distance) {
+            double next = Math.min(free + CHECK_STEP, distance);
+            if (!player.level().noBlockCollision(player, AABB.ofSize(eyes.add(side.scale(next)), ROOM, ROOM, ROOM))) break;
+            free = next;
+        }
+        return Math.copySign(free, wanted);
     }
 
     private static Vec3 right(float yaw) {

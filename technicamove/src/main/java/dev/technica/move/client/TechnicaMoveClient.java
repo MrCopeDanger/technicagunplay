@@ -65,6 +65,7 @@ public final class TechnicaMoveClient {
         NeoForge.EVENT_BUS.addListener(LocalMovement::onPlayerTickEnd);
         NeoForge.EVENT_BUS.addListener(MoveVisuals::onClientTick);
         NeoForge.EVENT_BUS.addListener(MoveVisuals::onFov);
-        NeoForge.EVENT_BUS.addListener(MoveVisuals::onCamera);
+        // Last: NTGL sets the roll while a gun is held instead of adding to it.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MoveVisuals::onCamera);
     }
 }

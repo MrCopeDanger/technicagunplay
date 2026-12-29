@@ -105,7 +105,8 @@ public final class MovementGameTests {
         h.setBlock(new BlockPos(4, 3, 3), Blocks.STONE); // half a block to the left
         peek(p, -1);
         double left = p.getEyePosition().x - eyes.x;
-        h.assertTrue(left > 0.2 && left < 0.35, "through the wall: " + left);
+        h.assertTrue(left > 0.2 && left < 0.36, "through the wall: " + left);
+        h.assertTrue(!p.isInWall(), "suffocates while peeking at a wall");
         peek(p, 0);
         h.assertTrue(p.getEyePosition().equals(eyes), "did not come back");
         peek(p, 1);
