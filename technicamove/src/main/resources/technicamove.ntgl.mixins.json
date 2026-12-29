@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.technica.move.compat.ntgl.mixin",
+  "plugin": "dev.technica.move.compat.ntgl.NtglMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["BoundingBoxManagerMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

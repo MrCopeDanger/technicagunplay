@@ -8,6 +8,8 @@ displayName="Technica Move"
 description="Omni sprint, slides, slide chains and dives."
 [[mixins]]
 config="technicamove.mixins.json"
+[[mixins]]
+config="technicamove.ntgl.mixins.json"
 [[dependencies.technicamove]]
 modId="neoforge"
 type="required"
