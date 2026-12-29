@@ -105,13 +105,19 @@ public final class LocalMovement {
         }
 
         int chainBefore = STATE.chainCount;
+        double downhill = downhill(player, velocity);
         MoveResult result = MovementEngine.step(STATE, new MoveInput(
                 velocity, wishDir, facing, sprintSpeed,
                 wantsSprint(player), crouchPressed, crouchHeld || toggledSlide,
                 jumpHeld && player.onGround(), divePressed,
-                MovementApi.isAiming(player), player.onGround(), downhill(player, velocity), canMove), tuning);
+                MovementApi.isAiming(player), player.onGround(), downhill, canMove), tuning);
 
         apply(player, result, facing, tuning, canMove);
+        if (STATE.phase == MovePhase.SLIDE && downhill > 0 && result.horizontal() != null) {
+            // Press the slide onto the slope, or it flies off the first step of a staircase.
+            Vec3 v = player.getDeltaMovement();
+            player.setDeltaMovement(v.x, Math.min(v.y, -downhill * result.horizontal().length() - 0.1), v.z);
+        }
         publish(player, before);
         fireEvents(player, result, chainBefore);
     }
@@ -218,20 +224,20 @@ public final class LocalMovement {
      */
     private static double downhill(LocalPlayer player, Vec2d velocity) {
         if (velocity.length() < 0.05 || !player.onGround() && STATE.phase != MovePhase.SLIDE) return 0;
-        double below = dropAt(player, player.getY(), Vec2d.ZERO);
+        double below = dropAt(player, player.getY(), Vec2d.ZERO, 3);
         if (Double.isNaN(below)) return 0;
         double ground = player.getY() - below;
         Vec2d dir = velocity.normalized();
-        double first = dropAt(player, ground, dir);
+        double first = dropAt(player, ground, dir, 1.6);
         if (Double.isNaN(first) || first == 0) return 0;
-        double second = dropAt(player, ground - first, dir.scale(2));
+        double second = dropAt(player, ground - first, dir.scale(2), 1.6);
         if (Double.isNaN(second) || first * second <= 0) return 0;
         return Math.abs(first) < Math.abs(second) ? first : second;
     }
 
-    private static double dropAt(LocalPlayer player, double groundY, Vec2d offset) {
+    private static double dropAt(LocalPlayer player, double groundY, Vec2d offset, double depth) {
         Vec3 from = new Vec3(player.getX() + offset.x(), groundY + 1.05, player.getZ() + offset.z());
-        BlockHitResult hit = player.level().clip(new ClipContext(from, from.add(0, -2.7, 0),
+        BlockHitResult hit = player.level().clip(new ClipContext(from, from.add(0, -1.05 - depth, 0),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() == HitResult.Type.MISS || hit.isInside()) return Double.NaN;
         double drop = groundY - hit.getLocation().y;
