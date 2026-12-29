@@ -22,6 +22,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
+
 /** Run with ./gradlew :technicamove:runGameTestServer. The arena is 7x5x7 with a stone floor; its top is y 2 in test coordinates. */
 @GameTestHolder(TechnicaMove.ID)
 @PrefixGameTestTemplate(false)
@@ -187,8 +189,10 @@ public final class MovementGameTests {
         ServerPlayer p = player(h);
         try {
             attribute(h, p, WALK, "walking");
-            MoveConfig.set("sprintSpeed", "1.5");
-            ServerMovement.tuningChanged(p.server);
+            // Not through the file: its watcher would apply the change again later, in the middle of other tests.
+            double[] values = MoveConfig.toArray(MoveConfig.tuning());
+            values[List.copyOf(MoveConfig.settings()).indexOf("sprintSpeed")] = 1.5;
+            MoveConfig.setRemote(MoveConfig.fromArray(values));
             attribute(h, p, WALK, "walking at 1.5");
             near(h, SprintSpeed.attribute(p), SPRINT * 1.5, "sprint speed while walking");
             p.setSprinting(true);
@@ -202,7 +206,7 @@ public final class MovementGameTests {
             SprintSpeed.apply(p);
             attribute(h, p, WALK, "walking again");
         } finally {
-            MoveConfig.set("sprintSpeed", "1.0");
+            MoveConfig.setRemote(null);
         }
         done(h, p);
     }
