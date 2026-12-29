@@ -1,11 +1,11 @@
 package dev.technica.move.client;
 
 import dev.technica.move.MoveAttachments;
-import dev.technica.move.TechnicaMove;
 import dev.technica.move.api.MovePhase;
 import dev.technica.move.api.MovementApi;
 import dev.technica.move.api.MovementEvent;
 import dev.technica.move.api.MovementSnapshot;
+import dev.technica.move.compat.client.LocalAim;
 import dev.technica.move.config.MoveConfig;
 import dev.technica.move.movement.MoveInput;
 import dev.technica.move.movement.MoveResult;
@@ -18,11 +18,8 @@ import dev.technica.move.network.MoveNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -33,7 +30,6 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /** Runs the movement engine for the local player and applies what it says. */
 public final class LocalMovement {
-    private static final TagKey<Item> GUNS = TagKey.create(Registries.ITEM, TechnicaMove.id("guns"));
     /**
      * Vanilla ground walking settles at speed * 0.98 / (1 - 0.6 * 0.91) blocks per tick,
      * so 0.13 (sprinting) gives 0.2806.
@@ -102,7 +98,7 @@ public final class LocalMovement {
         boolean toggledSlide = STATE.phase == MovePhase.SLIDE && !crouchPressed
                 && Minecraft.getInstance().options.toggleCrouch().get();
         // The fallback provider reads this from the snapshot, so it has to be there before we ask.
-        boolean fallbackAiming = fallbackAiming(player);
+        boolean fallbackAiming = LocalAim.localFallbackAiming();
         MovementSnapshot before = MovementApi.get(player);
         if (before.fallbackAiming() != fallbackAiming) {
             player.setData(MoveAttachments.SNAPSHOT, before.withFallbackAiming(fallbackAiming));
@@ -111,7 +107,7 @@ public final class LocalMovement {
         int chainBefore = STATE.chainCount;
         MoveResult result = MovementEngine.step(STATE, new MoveInput(
                 velocity, wishDir, facing, sprintSpeed,
-                player.isSprinting(), crouchPressed, crouchHeld || toggledSlide,
+                wantsSprint(player), crouchPressed, crouchHeld || toggledSlide,
                 jumpHeld && player.onGround(), divePressed,
                 MovementApi.isAiming(player), player.onGround(), downhill(player, velocity), canMove), tuning);
 
@@ -199,6 +195,12 @@ public final class LocalMovement {
         return new Vec2d(realVelocity.x() + dx, realVelocity.z() + dz);
     }
 
+    /** Sneaking and aiming can clear the vanilla flag while the player still asks for a sprint. */
+    private static boolean wantsSprint(LocalPlayer player) {
+        return player.isSprinting()
+                || Minecraft.getInstance().options.keySprint.isDown() && wishDir.length() >= 0.8;
+    }
+
     private static boolean canMove(LocalPlayer p) {
         return MovementApi.isEnabled(p) && onFoot(p) && Minecraft.getInstance().getCameraEntity() == p;
     }
@@ -238,11 +240,6 @@ public final class LocalMovement {
         if (hit.getType() == HitResult.Type.MISS || hit.isInside()) return Double.NaN;
         double drop = groundY - hit.getLocation().y;
         return Math.abs(drop) < 1.0E-3 ? 0 : drop;
-    }
-
-    private static boolean fallbackAiming(LocalPlayer player) {
-        Minecraft mc = Minecraft.getInstance();
-        return mc.screen == null && mc.options.keyUse.isDown() && player.getMainHandItem().is(GUNS);
     }
 
     private static void claim(LocalPlayer player) {
