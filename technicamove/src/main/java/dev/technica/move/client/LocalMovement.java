@@ -213,18 +213,14 @@ public final class LocalMovement {
 
     /**
      * Drop of the ground along the velocity, blocks per block. Looks one and two blocks ahead and takes the gentler of
-     * the two, so a single ledge or a cliff is not a slope but stairs and slab ramps are. A slide hops off every step
-     * on its way down, so in the air it measures from the ground below.
+     * the two, so a single ledge or a cliff is not a slope but stairs and slab ramps are. Every sample is taken under a
+     * point, never at the feet: on stairs the feet rest on the step behind, and a slide hops off each step.
      */
     private static double downhill(LocalPlayer player, Vec2d velocity) {
-        if (velocity.length() < 0.05) return 0;
-        double ground = player.getY();
-        if (!player.onGround()) {
-            if (STATE.phase != MovePhase.SLIDE) return 0;
-            double height = dropAt(player, ground, Vec2d.ZERO);
-            if (Double.isNaN(height)) return 0;
-            ground -= height;
-        }
+        if (velocity.length() < 0.05 || !player.onGround() && STATE.phase != MovePhase.SLIDE) return 0;
+        double below = dropAt(player, player.getY(), Vec2d.ZERO);
+        if (Double.isNaN(below)) return 0;
+        double ground = player.getY() - below;
         Vec2d dir = velocity.normalized();
         double first = dropAt(player, ground, dir);
         if (Double.isNaN(first) || first == 0) return 0;
@@ -235,7 +231,7 @@ public final class LocalMovement {
 
     private static double dropAt(LocalPlayer player, double groundY, Vec2d offset) {
         Vec3 from = new Vec3(player.getX() + offset.x(), groundY + 1.05, player.getZ() + offset.z());
-        BlockHitResult hit = player.level().clip(new ClipContext(from, from.add(0, -2.3, 0),
+        BlockHitResult hit = player.level().clip(new ClipContext(from, from.add(0, -2.7, 0),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() == HitResult.Type.MISS || hit.isInside()) return Double.NaN;
         double drop = groundY - hit.getLocation().y;
