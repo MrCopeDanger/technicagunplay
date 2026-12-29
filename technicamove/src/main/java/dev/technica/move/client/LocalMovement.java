@@ -238,6 +238,14 @@ public final class LocalMovement {
         return Math.abs(drop) < 1.0E-3 ? 0 : drop;
     }
 
+    /** The server overruled us: rejected move, movement switched on or off, login or respawn. */
+    static void onCorrection(MovementSnapshot snapshot) {
+        if (STATE.phase == snapshot.phase()) return;
+        STATE.reset();
+        STATE.phase = snapshot.phase();
+        STATE.chainCount = snapshot.chainCount();
+    }
+
     private static void claim(LocalPlayer player) {
         if (owner == player) return;
         // New world, respawn or dimension change.

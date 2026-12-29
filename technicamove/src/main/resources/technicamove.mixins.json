@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "dev.technica.move.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
-  "client": ["client.LivingEntityClientMixin", "client.LocalPlayerMixin", "client.PlayerModelMixin"],
+  "mixins": ["PlayerInvoker", "PlayerMixin", "ServerCommonPacketListenerImplMixin"],
+  "client": ["client.LivingEntityClientMixin", "client.LocalPlayerMixin", "client.PlayerModelMixin", "client.PlayerRendererMixin"],
   "injectors": { "defaultRequire": 1 }
 }

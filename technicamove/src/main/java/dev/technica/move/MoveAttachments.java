@@ -16,6 +16,10 @@ public final class MoveAttachments {
     public static final Supplier<AttachmentType<MovementSnapshot>> SNAPSHOT =
             TYPES.register("snapshot", () -> AttachmentType.builder(() -> MovementSnapshot.IDLE).build());
 
+    /** True while the player's forced pose was set by us, so we never clear another mod's. */
+    public static final Supplier<AttachmentType<Boolean>> OWNS_POSE =
+            TYPES.register("owns_pose", () -> AttachmentType.builder(() -> false).build());
+
     static void register(IEventBus modBus) {
         TYPES.register(modBus);
     }

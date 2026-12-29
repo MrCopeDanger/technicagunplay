@@ -2,6 +2,7 @@ package dev.technica.move.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.technica.move.TechnicaMove;
+import dev.technica.move.network.MoveNetwork;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -30,6 +31,8 @@ public final class TechnicaMoveClient {
             e.register(DEBUG_HUD);
         });
         modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(TechnicaMove.id("debug_hud"), new DebugHud()));
+
+        MoveNetwork.setCorrectionListener(LocalMovement::onCorrection);
 
         // Last, so input changes by other mods are already in.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LocalMovement::onInput);
