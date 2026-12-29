@@ -17,14 +17,23 @@ class MovementEngineTest {
     private final MovementTuning t = MovementTuning.DEFAULT;
 
     private static MovementTuning slope(boolean bonus, double accel) {
+        return tuning(MovementTuning.DEFAULT.slideBoost(), bonus, accel);
+    }
+
+    static MovementTuning boost(double slideBoost) {
+        return tuning(slideBoost, MovementTuning.DEFAULT.slopeBonus(), MovementTuning.DEFAULT.slopeAccel());
+    }
+
+    private static MovementTuning tuning(double slideBoost, boolean bonus, double accel) {
         MovementTuning d = MovementTuning.DEFAULT;
-        return new MovementTuning(d.slideBoost(), d.slideFriction(), d.slideMaxTicks(), d.slideCooldownTicks(),
+        return new MovementTuning(slideBoost, d.slideFriction(), d.slideMaxTicks(), d.slideCooldownTicks(),
                 d.slideJumpRetention(), d.airDrag(), d.airDragWhileAiming(), d.chainWindowTicks(), d.chainBoost(),
                 d.maxHorizontalSpeed(), d.sidewaysSprintMultiplier(), d.backwardSprintMultiplier(), bonus, accel,
                 d.slideBufferTicks(), d.slideMinStartSpeed(), d.slideEndSpeed(), d.slideSteerDegrees(),
                 d.airSteerDegrees(), d.diveBoost(), d.diveUpwardSpeed(), d.proneRecoveryTicks(), d.proneFriction(),
                 d.slideHeight(), d.slideEyeHeight(), d.speedTolerance(),
-                d.diveDrag(), d.proneCrawlSpeed(), d.leanDistance());
+                d.diveDrag(), d.proneCrawlSpeed(), d.leanDistance(),
+                d.sprintSpeed(), d.tacSprintEnabled(), d.tacSprintSpeed(), d.tacSprintTicks(), d.tacSprintRechargeTicks());
     }
 
     // Slide
