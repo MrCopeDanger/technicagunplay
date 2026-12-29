@@ -15,9 +15,13 @@ public final class HeadBoxes {
     public static final double SLIDE_HEAD_BOTTOM = 0.9 - HEAD_SIZE;
     public static final double SLIDE_HEAD_FORWARD = -0.35;
 
-    /** Dive and prone: flat on the stomach like the vanilla crawl, head in front and tilted up. */
+    /**
+     * Dive and prone: flat on the stomach like the vanilla crawl, head in front and tilted up. The drawn head is
+     * about 0.6 forward, but NTGL drops a headshot that lands 0.5 or more in front of the body hit. At 0.6 a shot
+     * straight at the face would count as a body hit, so the box sits a little closer.
+     */
     public static final double PRONE_HEAD_BOTTOM = 0.2;
-    public static final double PRONE_HEAD_FORWARD = 0.6;
+    public static final double PRONE_HEAD_FORWARD = 0.5;
 
     /** Null when the phase keeps the vanilla poses and NTGL's own box is right. */
     @Nullable

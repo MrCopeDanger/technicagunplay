@@ -29,6 +29,8 @@ class HeadBoxesTest {
             assertTrue(b.getCenter().x < -0.3);
             assertEquals(0, b.getCenter().z, 1e-4);
             assertTrue(b.minY >= 0 && b.maxY < 0.7);
+            // NTGL ignores a headshot 0.5 or more in front of the body hit; the body is 0.3 deep.
+            assertTrue(-b.minX - 0.3 < 0.5);
         }
     }
 }
