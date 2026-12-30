@@ -5,6 +5,7 @@ import dev.technica.move.api.MovePhase;
 import dev.technica.move.api.MovementApi;
 import dev.technica.move.api.MovementEvent;
 import dev.technica.move.api.MovementSnapshot;
+import dev.technica.move.api.client.CrouchInput;
 import dev.technica.move.compat.client.LocalAim;
 import dev.technica.move.config.MoveConfig;
 import dev.technica.move.movement.MoveInput;
@@ -82,7 +83,7 @@ public final class LocalMovement {
         jumpWasHeld = jumpHeld;
         crouchHeld = input.shiftKeyDown;
         // With "toggle sneak" every press flips the key, so both edges are presses.
-        boolean toggle = Minecraft.getInstance().options.toggleCrouch().get();
+        boolean toggle = CrouchInput.toggles();
         crouchPressed = toggle ? crouchHeld != crouchWasHeld : crouchHeld && !crouchWasHeld;
         crouchWasHeld = crouchHeld;
     }
@@ -108,7 +109,7 @@ public final class LocalMovement {
 
         Vec2d velocity = currentVelocity(player);
         boolean toggledSlide = STATE.phase == MovePhase.SLIDE && !crouchPressed
-                && Minecraft.getInstance().options.toggleCrouch().get();
+                && CrouchInput.toggles();
         // The fallback provider reads this from the snapshot, so it has to be there before we ask.
         boolean fallbackAiming = LocalAim.localFallbackAiming();
         MovementSnapshot before = MovementApi.get(player);

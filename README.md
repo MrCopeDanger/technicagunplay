@@ -37,6 +37,25 @@ Operators can use `/hud on PLAYER` and `/hud off PLAYER`. The `` ` `` key turns 
 
 Change them in Options > Controls > Key Binds. Change the look in Mods > Technica FPS > Config.
 
+**Controllers** need [Controlify](https://modrinth.com/mod/controlify). While the HUD is on, the buttons follow a modern shooter's default layout. Your saved Controlify buttons are never changed.
+
+| Xbox | PlayStation | Action |
+|---|---|---|
+| RT / LT | R2 / L2 | Shoot / aim |
+| A | Cross | Jump, stand up |
+| B | Circle | Crouch. While sprinting: tap to slide, hold to dive |
+| X | Square | Tap to reload, hold to interact |
+| Y | Triangle | Last weapon |
+| RB / LB | R1 / L1 | Lethal / tactical grenade from the hotbar. Hold to cook, let go to throw |
+| L3 | L3 | Sprint, again for tac sprint |
+| R3 | R3 | Melee, with a weapon that has one |
+| D-pad left / down | D-pad left / down | Fire mode / next item |
+| View | Touchpad or Create | Scoreboard |
+| Menu | Options | Pause |
+| Hold L3 + R3 | Hold L3 + R3 | HUD on or off |
+
+D-pad up and right do nothing yet. Paddles and other buttons the layout doesn't use keep what you put on them in Controlify. To keep your own buttons, turn off "Shooter layout on controllers" in Mods > Technica FPS > Config.
+
 **Item textures** are not made yet, so items show Minecraft's missing texture. Put 16x16 PNG files in
 `technicafps/src/main/resources/assets/technicafps/textures/item/`: `nose_bridge`, `incomplete_nose_bridge`, `hud_lens`,
 `hud_goggles`, `incomplete_hud_goggles`.

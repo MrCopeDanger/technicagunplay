@@ -20,7 +20,7 @@ public final class FpsConfig {
     public static final ModConfigSpec.DoubleValue SCALE, PANEL_OPACITY;
     public static final ModConfigSpec.ConfigValue<String> ACCENT;
     public static final ModConfigSpec.BooleanValue CROSSHAIR, HIT_MARKERS, DAMAGE_DIRECTION, COMPASS, HEALTH,
-            HEALTH_ONLY_WHEN_HURT, WEAPON, SLOTS, LOW_HEALTH_EDGES, HIDE_JADE;
+            HEALTH_ONLY_WHEN_HURT, WEAPON, SLOTS, LOW_HEALTH_EDGES, HIDE_JADE, CONTROLLER_LAYOUT;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> HIDDEN_LAYERS, ALLOWED_KEYS;
 
     static {
@@ -46,6 +46,8 @@ public final class FpsConfig {
         SLOTS = c.define("slots", true);
         LOW_HEALTH_EDGES = c.define("lowHealthEdges", true);
         HIDE_JADE = c.comment("Hide Jade's block and mob tooltip while the HUD is on").define("hideJade", true);
+        CONTROLLER_LAYOUT = c.comment("Shooter button layout on controllers while the HUD is on. Off: your own Controlify buttons stay")
+                .define("controllerLayout", true);
         HIDDEN_LAYERS = c.comment("HUD layers of Minecraft and other mods to hide while the HUD is on. modid:* hides all of a mod's layers")
                 .defineListAllowEmpty("hiddenLayers", List.of(
                         "minecraft:hotbar", "minecraft:crosshair", "minecraft:player_health", "minecraft:armor_level",

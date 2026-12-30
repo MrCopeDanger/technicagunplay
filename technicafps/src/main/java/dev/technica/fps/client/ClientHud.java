@@ -42,6 +42,7 @@ public final class ClientHud {
 
     public static HudState state() { return state; }
     static void setGuns(GunInfo.Source source) { guns = source; }
+    static GunInfo.Source guns() { return guns; }
 
     static void onState(HudState next) {
         HudState before = state;
@@ -49,13 +50,14 @@ public final class ClientHud {
         if (before.active() != next.active() || before.lockKeys() != next.lockKeys()) CombatKeys.onSwap();
         LocalPlayer player = Minecraft.getInstance().player;
         if (before.active() == next.active() || player == null) return;
-        player.displayClientMessage(next.active()
-                ? Component.translatable("technicafps.on", CombatKeys.TOGGLE.getTranslatedKeyMessage())
+        player.displayClientMessage(next.active() && PadControls.usingPad() ? Component.translatable("technicafps.on.controller")
+                : next.active() ? Component.translatable("technicafps.on", CombatKeys.TOGGLE.getTranslatedKeyMessage())
                 : Component.translatable("technicafps.off"), true);
     }
 
     /** Left the world: the next one starts clean. */
     static void reset() {
+        PadControls.stop();
         state = HudState.NONE;
         HURTS.clear();
         gun = null;
@@ -85,6 +87,7 @@ public final class ClientHud {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) return;
+        PadControls.tick(mc, player);
         while (CombatKeys.TOGGLE.consumeClick()) if (state.available()) FpsNetwork.sendSwitch(!state.active());
         if (!state.active()) return;
 
@@ -112,7 +115,7 @@ public final class ClientHud {
 
     static void onTickEnd(ClientTickEvent.Post event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || player.getInventory().selected == slot) return;
+        if (player == null || PadControls.throwing() || player.getInventory().selected == slot) return;
         lastSlot = slot;
         slot = player.getInventory().selected;
     }
@@ -134,7 +137,11 @@ public final class ClientHud {
         if (!CombatKeys.swapped()) return;
         event.setCanceled(true);
         int step = -(int) Math.signum(event.getScrollDeltaY());
-        if (step == 0) return;
+        if (step != 0) cycleSlot(step);
+    }
+
+    /** To the next filled hotbar slot. */
+    static void cycleSlot(int step) {
         Inventory inventory = Minecraft.getInstance().player.getInventory();
         for (int i = 1; i < 9; i++) {
             int next = Math.floorMod(inventory.selected + step * i, 9);

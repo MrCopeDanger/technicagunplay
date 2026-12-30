@@ -2,6 +2,8 @@ package dev.technica.fps.client;
 
 import dev.technica.fps.FpsConfig;
 import dev.technica.fps.TechnicaFps;
+import dev.technica.fps.compat.MoveCompat;
+import dev.technica.fps.compat.controlify.ControlifyPad;
 import dev.technica.fps.compat.ntgl.NtglGuns;
 import dev.technica.fps.network.FpsNetwork;
 import net.neoforged.api.distmarker.Dist;
@@ -29,6 +31,8 @@ public final class TechnicaFpsClient {
         modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, TechnicaFps.id("hud"), new HudLayer()));
         modBus.addListener((FMLClientSetupEvent e) -> {
             if (ModList.get().isLoaded("ntgl")) e.enqueueWork(() -> ClientHud.setGuns(new NtglGuns()));
+            if (ModList.get().isLoaded("controlify")) e.enqueueWork(() -> PadControls.setPad(new ControlifyPad()));
+            if (ModList.get().isLoaded("technicamove")) e.enqueueWork(MoveCompat::init);
         });
 
         FpsNetwork.onState = ClientHud::onState;
@@ -37,11 +41,14 @@ public final class TechnicaFpsClient {
 
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ClientHud::onTickStart);
         NeoForge.EVENT_BUS.addListener(ClientHud::onTickEnd);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PadControls::onInput);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ClientHud::onScroll);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ClientHud.reset());
         // First, before NTGL draws its own crosshair from the same event.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderGuiLayerEvent.Pre e) -> {
             if (!ClientHud.state().active()) return;
+            // Its button hints are for the normal layout.
+            if (e.getName().getNamespace().equals("controlify")) e.setCanceled(true);
             var hidden = FpsConfig.HIDDEN_LAYERS.get();
             if (hidden.contains(e.getName().toString()) || hidden.contains(e.getName().getNamespace() + ":*")) e.setCanceled(true);
         });

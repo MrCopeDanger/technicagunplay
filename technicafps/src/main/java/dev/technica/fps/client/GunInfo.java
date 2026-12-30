@@ -13,5 +13,13 @@ public record GunInfo(int ammo, int maxAmmo, int reserve, Component mode, int re
     public interface Source {
         /** Null when the player holds no gun this source knows. */
         GunInfo read(LocalPlayer player);
+
+        /** Hotbar slot of a grenade that hurts, or of one that doesn't. -1 when there is none. */
+        default int grenadeSlot(LocalPlayer player, boolean lethal) { return -1; }
+
+        // Times of the grenade in hand, in ticks.
+        default int grenadeDrawTicks(LocalPlayer player) { return 0; }
+        default int grenadePinTicks(LocalPlayer player) { return 0; }
+        default int grenadeThrowTicks(LocalPlayer player) { return 0; }
     }
 }

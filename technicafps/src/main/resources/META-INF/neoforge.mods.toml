@@ -8,6 +8,8 @@ displayName="Technica FPS"
 description="HUD goggles: a shooter HUD and shooter controls."
 [[mixins]]
 config="technicafps.mixins.json"
+[[mixins]]
+config="technicafps.controlify.mixins.json"
 [[dependencies.technicafps]]
 modId="neoforge"
 type="required"
@@ -35,6 +37,12 @@ side="BOTH"
 [[dependencies.technicafps]]
 modId="technicamove"
 type="optional"
-versionRange="[0.3.0,)"
+versionRange="[0.3.1,)"
 ordering="AFTER"
 side="BOTH"
+[[dependencies.technicafps]]
+modId="controlify"
+type="optional"
+versionRange="[3.0,)"
+ordering="AFTER"
+side="CLIENT"

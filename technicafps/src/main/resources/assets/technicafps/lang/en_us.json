@@ -8,6 +8,7 @@
   "item.technicafps.hud_goggles": "HUD Goggles",
   "item.technicafps.incomplete_hud_goggles": "Incomplete HUD Goggles",
   "technicafps.on": "HUD on. Press %s to turn it off",
+  "technicafps.on.controller": "HUD on. Hold both sticks in to turn it off",
   "technicafps.off": "HUD off",
   "technicafps.reloading": "RELOADING",
   "key.technicafps.forward": "Move forward",
@@ -53,6 +54,7 @@
   "technicafps.configuration.slots": "Hotbar slots",
   "technicafps.configuration.lowHealthEdges": "Red edges at low health",
   "technicafps.configuration.hideJade": "Hide block and mob tooltip",
+  "technicafps.configuration.controllerLayout": "Shooter layout on controllers",
   "technicafps.configuration.hiddenLayers": "HUD parts to hide",
   "technicafps.configuration.allowedKeys": "Normal keys that keep working"
 }

@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.technica.fps.compat.controlify.mixin",
+  "plugin": "dev.technica.fps.compat.controlify.ControlifyMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["InputBindingImplMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
