@@ -13,7 +13,11 @@ repositories {
 neoForge {
     version = neo_version
     runs {
-        client { client(); gameDirectory = file('run/client') }
+        client {
+            client(); gameDirectory = file('run/client')
+            // ./gradlew :technicafps:runClient -Pworld=NAME opens a saved world right away
+            if (project.hasProperty('world')) programArguments.addAll('--quickPlaySingleplayer', project.property('world').toString())
+        }
         server { server(); programArgument '--nogui'; gameDirectory = file('run/server') }
         gameTestServer { type = 'gameTestServer'; gameDirectory = file('run/gametest'); systemProperty 'neoforge.enabledGameTestNamespaces', 'technicafps' }
     }
