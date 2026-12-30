@@ -7,6 +7,7 @@ import dev.technica.fps.server.Akimbo;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
 import com.nukateam.ntgl.common.data.WeaponData;
+import com.nukateam.ntgl.common.data.holders.AmmoHolder;
 import com.nukateam.ntgl.common.data.holders.WeaponAction;
 import com.nukateam.ntgl.common.data.holders.WeaponMode;
 import net.minecraft.world.InteractionHand;
@@ -38,18 +39,11 @@ public final class NtglGuns implements GunInfo.Source {
         WeaponData data = new WeaponData(stack, player);
         int max = WeaponModifierHelper.getMaxAmmo(data);
         boolean unlimited = player.isCreative() || WeaponStateHelper.isAmmoIgnored(data);
-        int reserve = 0;
-        var holder = max > 0 ? WeaponStateHelper.getCurrentAmmo(data) : null;
-        if (holder != null && !unlimited) {
-            var inventory = player.getInventory();
-            for (int i = 0; i < inventory.getContainerSize(); i++) {
-                ItemStack s = inventory.getItem(i);
-                if (holder.isAcceptable(s)) reserve += s.getCount() * holder.getValue(s);
-            }
-        }
+        int reserve = max > 0 && !unlimited ? reserve(player, data) : 0;
         // NTGL leaves the other gun alone unless both are one-handed.
         ItemStack other = player.getOffhandItem();
         WeaponData left = NtglAkimbo.oneHandedGun(player, stack) && NtglAkimbo.oneHandedGun(player, other) ? new WeaponData(other, player) : null;
+        if (reserve == 0 && left != null && !unlimited) reserve = reserve(player, left);
         boolean reloading = ModSyncedDataKeys.RELOADING_RIGHT.getValue(player), reloadingLeft = left != null && ModSyncedDataKeys.RELOADING_LEFT.getValue(player);
         var mode = WeaponStateHelper.getFireMode(data);
         return new GunInfo(WeaponStateHelper.getAmmoCount(data), max, unlimited ? -1 : reserve,
@@ -58,6 +52,28 @@ public final class NtglGuns implements GunInfo.Source {
                 mode == null ? Component.empty() : mode.getDisplayName(),
                 reloading || reloadingLeft ? Math.max(1, WeaponModifierHelper.getReloadTime(reloading ? data : left)) : 0,
                 AimingHandler.get().isZooming());
+    }
+
+    /** Rounds the player has for a gun. Like NTGL, an empty gun may change to another type when its own has run out. */
+    private static int reserve(LocalPlayer player, WeaponData data) {
+        int count = count(player, WeaponStateHelper.getCurrentAmmo(data));
+        if (count > 0 || WeaponStateHelper.getAmmoCount(data) > 0) return count;
+        for (AmmoHolder other : WeaponModifierHelper.getAmmoItems(data)) {
+            count = count(player, other);
+            if (count > 0) return count;
+        }
+        return 0;
+    }
+
+    private static int count(LocalPlayer player, AmmoHolder ammo) {
+        if (ammo == null) return 0;
+        int count = 0;
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (ammo.isAcceptable(stack)) count += stack.getCount() * ammo.getValue(stack);
+        }
+        return count;
     }
 
     @Override
