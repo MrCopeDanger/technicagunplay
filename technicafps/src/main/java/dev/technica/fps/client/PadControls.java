@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 
 import java.util.EnumSet;
@@ -93,7 +94,7 @@ public final class PadControls {
         down.removeAll(STALE);
 
         stance(player);
-        reloadOrInteract();
+        reloadOrInteract(mc, player);
         if (pressed(Button.Y) && throwing()) endGrenade(player.getInventory());
         else if (pressed(Button.Y)) click(CombatKeys.SWAP);
         // Both sticks switch the HUD, so the right one is no melee while the left one is in.
@@ -134,9 +135,11 @@ public final class PadControls {
         if (STANCE.jump) input.jumping = true;
     }
 
-    private static void reloadOrInteract() {
+    /** A tap reloads, a hold interacts. With nothing there to interact with, both reload. */
+    private static void reloadOrInteract(Minecraft mc, LocalPlayer player) {
         if (pressed(Button.X)) {
             if (ClientHud.gun == null) click(CombatKeys.INTERACT);
+            else if (mc.hitResult == null || mc.hitResult.getType() == HitResult.Type.MISS) click(CombatKeys.RELOAD);
             else interactTicks = 0;
         }
         if (interactTicks < 0) return;
@@ -144,7 +147,7 @@ public final class PadControls {
             click(CombatKeys.RELOAD);
             interactTicks = -1;
         } else if (++interactTicks > INTERACT_TICKS) {
-            click(CombatKeys.INTERACT);
+            if (!ClientHud.interact(mc, player)) click(CombatKeys.RELOAD);
             interactTicks = -1;
         }
     }

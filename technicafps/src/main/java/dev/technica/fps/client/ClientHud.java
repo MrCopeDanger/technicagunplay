@@ -125,8 +125,8 @@ public final class ClientHud {
         slot = player.getInventory().selected;
     }
 
-    /** What right click does to a block or entity, without aiming or using the thing in hand first. */
-    private static void interact(Minecraft mc, LocalPlayer player) {
+    /** What right click does to a block or entity, without aiming or using the thing in hand first. True if it did something. */
+    static boolean interact(Minecraft mc, LocalPlayer player) {
         InteractionResult result = InteractionResult.PASS;
         if (mc.hitResult instanceof EntityHitResult hit) {
             result = mc.gameMode.interactAt(player, hit.getEntity(), hit, InteractionHand.MAIN_HAND);
@@ -135,6 +135,7 @@ public final class ClientHud {
             result = mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
         }
         if (result.shouldSwing()) player.swing(InteractionHand.MAIN_HAND);
+        return result.consumesAction();
     }
 
     /** The wheel goes through the filled hotbar slots only. */

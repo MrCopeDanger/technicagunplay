@@ -7,7 +7,9 @@ import dev.technica.fps.server.Akimbo;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
 import com.nukateam.ntgl.common.data.WeaponData;
+import com.nukateam.ntgl.common.data.holders.WeaponAction;
 import com.nukateam.ntgl.common.data.holders.WeaponMode;
+import net.minecraft.world.InteractionHand;
 import com.nukateam.ntgl.common.event.GunFireEvent;
 import com.nukateam.ntgl.common.foundation.init.ModSyncedDataKeys;
 import com.nukateam.ntgl.common.foundation.item.StunGrenadeItem;
@@ -52,14 +54,17 @@ public final class NtglGuns implements GunInfo.Source {
         var mode = WeaponStateHelper.getFireMode(data);
         return new GunInfo(WeaponStateHelper.getAmmoCount(data), max, unlimited ? -1 : reserve,
                 left == null ? -1 : WeaponStateHelper.getAmmoCount(left), left == null ? -1 : WeaponModifierHelper.getMaxAmmo(left),
+                WeaponModifierHelper.getWeaponAction(data) == WeaponAction.SHOT,
                 mode == null ? Component.empty() : mode.getDisplayName(),
                 reloading || reloadingLeft ? Math.max(1, WeaponModifierHelper.getReloadTime(reloading ? data : left)) : 0,
                 AimingHandler.get().isZooming());
     }
 
     @Override
-    public void reload(LocalPlayer player) {
-        ClientReloadHandler.get().startReloading(WeaponMode.PRIMARY);
+    public void reload(LocalPlayer player, boolean other) {
+        // NTGL's own order is the gun in hand first.
+        if (other) ClientReloadHandler.get().setReloading(new WeaponData(player.getOffhandItem(), player).setWeaponMode(WeaponMode.PRIMARY), true, InteractionHand.OFF_HAND);
+        else ClientReloadHandler.get().startReloading(WeaponMode.PRIMARY);
     }
 
     /** A "2" on the icon of a pair, like a stack has. */

@@ -2,6 +2,7 @@ package dev.technica.fps.client;
 
 import dev.technica.fps.FpsConfig;
 import dev.technica.fps.TechnicaFps;
+import dev.technica.fps.compat.CuriosWorn;
 import dev.technica.fps.compat.MoveCompat;
 import dev.technica.fps.compat.controlify.ControlifyPad;
 import dev.technica.fps.compat.ntgl.NtglGuns;
@@ -17,6 +18,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
@@ -36,6 +38,7 @@ public final class TechnicaFpsClient {
         modBus.addListener((FMLClientSetupEvent e) -> {
             if (ModList.get().isLoaded("ntgl")) e.enqueueWork(() -> ClientHud.setGuns(new NtglGuns()));
             if (ModList.get().isLoaded("controlify")) e.enqueueWork(() -> PadControls.setPad(new ControlifyPad()));
+            if (TechnicaFps.CURIOS) e.enqueueWork(CuriosWorn::register);
             if (ModList.get().isLoaded("technicamove")) e.enqueueWork(MoveCompat::init);
         });
 
@@ -53,6 +56,7 @@ public final class TechnicaFpsClient {
 
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ClientHud::onTickStart);
         NeoForge.EVENT_BUS.addListener(ClientHud::onTickEnd);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Post e) -> Reload.holdTriggers());
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PadControls::onInput);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, MeleeSwing::beforeHand);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, MeleeSwing::afterHand);
