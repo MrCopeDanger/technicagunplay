@@ -15,6 +15,8 @@ public final class FpsConfig {
     public static final ModConfigSpec SERVER;
     public static final ModConfigSpec.EnumValue<Access> ACCESS;
     public static final ModConfigSpec.BooleanValue LOCK_KEYS;
+    public static final ModConfigSpec.DoubleValue MELEE_DAMAGE, MELEE_RANGE;
+    public static final ModConfigSpec.IntValue MELEE_COOLDOWN;
 
     public static final ModConfigSpec CLIENT;
     public static final ModConfigSpec.DoubleValue SCALE, PANEL_OPACITY;
@@ -29,6 +31,10 @@ public final class FpsConfig {
                 .defineEnum("access", Access.GOGGLES);
         LOCK_KEYS = s.comment("While the HUD is on, normal key bindings stop working and the shooter controls take over")
                 .define("lockKeys", true);
+        MELEE_DAMAGE = s.comment("Damage of a melee hit with a gun that has no melee attack of its own. A player has 20 health. 0 turns it off")
+                .defineInRange("meleeDamage", 10.0, 0.0, 100.0);
+        MELEE_RANGE = s.comment("Reach of that hit in blocks").defineInRange("meleeRange", 2.5, 1.0, 6.0);
+        MELEE_COOLDOWN = s.comment("Ticks between two of those hits, 20 is a second").defineInRange("meleeCooldown", 15, 1, 100);
         SERVER = s.build();
 
         var c = new ModConfigSpec.Builder();

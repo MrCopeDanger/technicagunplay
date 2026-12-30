@@ -2,6 +2,7 @@ package dev.technica.fps;
 
 import com.mojang.logging.LogUtils;
 import dev.technica.fps.compat.CuriosCompat;
+import dev.technica.fps.compat.ntgl.NtglMelee;
 import dev.technica.fps.item.FpsItems;
 import dev.technica.fps.network.FpsNetwork;
 import dev.technica.fps.server.HudCommand;
@@ -31,6 +32,7 @@ public final class TechnicaFps {
         FpsNetwork.register(modBus);
         ServerHud.register(modBus);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> HudCommand.register(e.getDispatcher()));
+        if (ModList.get().isLoaded("ntgl")) modBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(NtglMelee::init));
         if (CURIOS) modBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(CuriosCompat::register));
     }
 

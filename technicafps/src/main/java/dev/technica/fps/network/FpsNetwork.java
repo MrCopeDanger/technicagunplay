@@ -2,6 +2,7 @@ package dev.technica.fps.network;
 
 import dev.technica.fps.TechnicaFps;
 import dev.technica.fps.api.HudState;
+import dev.technica.fps.server.Melee;
 import dev.technica.fps.server.ServerHud;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -49,19 +50,35 @@ public final class FpsNetwork {
         @Override public Type<Switch> type() { return TYPE; }
     }
 
+    /** The player pressed melee with a gun that has none. */
+    private record MeleeHit() implements CustomPacketPayload {
+        static final MeleeHit INSTANCE = new MeleeHit();
+        static final Type<MeleeHit> TYPE = new Type<>(TechnicaFps.id("melee"));
+        static final StreamCodec<ByteBuf, MeleeHit> CODEC = StreamCodec.unit(INSTANCE);
+        @Override public Type<MeleeHit> type() { return TYPE; }
+    }
+
     public static void register(IEventBus modBus) {
-        modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1")
+        modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("2")
                 .playToClient(State.TYPE, State.CODEC, (p, ctx) -> onState.accept(p.state))
                 .playToClient(Hit.TYPE, Hit.CODEC, (p, ctx) -> onHit.accept(p.kill))
                 .playToClient(Hurt.TYPE, Hurt.CODEC, (p, ctx) -> onHurt.accept(p.yaw))
                 .playToServer(Switch.TYPE, Switch.CODEC, (p, ctx) -> {
                     if (ctx.player() instanceof ServerPlayer player) ServerHud.setOn(player, p.on);
+                })
+                .playToServer(MeleeHit.TYPE, MeleeHit.CODEC, (p, ctx) -> {
+                    if (ctx.player() instanceof ServerPlayer player) Melee.swing(player);
                 }));
     }
 
     /** Client only. */
     public static void sendSwitch(boolean on) {
         PacketDistributor.sendToServer(new Switch(on));
+    }
+
+    /** Client only. */
+    public static void sendMelee() {
+        PacketDistributor.sendToServer(MeleeHit.INSTANCE);
     }
 
     public static void sendState(ServerPlayer to, HudState state) { send(to, new State(state)); }

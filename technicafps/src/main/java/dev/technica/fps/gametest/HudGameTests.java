@@ -5,11 +5,17 @@ import dev.technica.fps.FpsConfig;
 import dev.technica.fps.TechnicaFps;
 import dev.technica.fps.api.FpsApi;
 import dev.technica.fps.item.FpsItems;
+import dev.technica.fps.server.Melee;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -65,6 +71,54 @@ public final class HudGameTests {
         }
         expect(h, p, false, "after access went back to goggles");
         h.succeed();
+    }
+
+    /** A stick stands in for the gun. Alone in its batch: that counts for every player. */
+    @GameTest(template = ARENA, batch = "melee")
+    public static void meleeWithAnyGun(GameTestHelper h) {
+        var guns = Melee.plainGun;
+        Melee.plainGun = p -> p.getMainHandItem().is(Items.STICK);
+        try {
+            var golem = h.spawnWithNoFreeWill(EntityType.IRON_GOLEM, 2, 2, 4);
+            float full = golem.getHealth(), damage = FpsConfig.MELEE_DAMAGE.get().floatValue();
+            var target = golem.position();
+            ServerPlayer p = attacker(h, target.add(0, 0, -2));
+            Melee.swing(p);
+            h.assertTrue(golem.getHealth() == full, "hit without the HUD");
+            FpsApi.setGranted(p, true);
+            Melee.swing(p);
+            h.assertTrue(golem.getHealth() == full - damage, "no hit from 2 blocks away");
+            Melee.swing(p);
+            h.assertTrue(golem.getHealth() == full - damage, "no pause between hits");
+
+            ServerPlayer far = attacker(h, target.add(0, 0, -4));
+            FpsApi.setGranted(far, true);
+            Melee.swing(far);
+            h.assertTrue(golem.getHealth() == full - damage, "hit from 4 blocks away");
+
+            ServerPlayer empty = attacker(h, target.add(0, 0, -2));
+            FpsApi.setGranted(empty, true);
+            empty.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            Melee.swing(empty);
+            h.assertTrue(golem.getHealth() == full - damage, "hit without a gun");
+
+            for (int y = 2; y <= 4; y++) h.setBlock(2, y, 3, Blocks.STONE);
+            ServerPlayer walled = attacker(h, target.add(0, 0, -2));
+            FpsApi.setGranted(walled, true);
+            Melee.swing(walled);
+            h.assertTrue(golem.getHealth() == full - damage, "hit through a wall");
+        } finally {
+            Melee.plainGun = guns;
+        }
+        h.succeed();
+    }
+
+    /** Looks south, along positive z. */
+    private static ServerPlayer attacker(GameTestHelper h, Vec3 at) {
+        ServerPlayer p = player(h);
+        p.moveTo(at.x, at.y, at.z, 0, 0);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        return p;
     }
 
     private static ServerPlayer player(GameTestHelper h) {

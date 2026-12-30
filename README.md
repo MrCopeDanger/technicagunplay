@@ -37,6 +37,8 @@ Operators can use `/hud on PLAYER` and `/hud off PLAYER`. The `` ` `` key turns 
 
 Change them in Options > Controls > Key Binds. Change the look in Mods > Technica FPS > Config.
 
+**Melee** (V, or R3) hits with any gun while the HUD is on. Guns with a melee attack of their own, such as one with a bayonet, use that. Damage (10, half a player's health), reach and delay are `meleeDamage`, `meleeRange` and `meleeCooldown` in `config/technicafps-server.toml`.
+
 **Controllers** need [Controlify](https://modrinth.com/mod/controlify). While the HUD is on, the buttons follow a modern shooter's default layout. Your saved Controlify buttons are never changed.
 
 | Xbox | PlayStation | Action |
@@ -48,7 +50,7 @@ Change them in Options > Controls > Key Binds. Change the look in Mods > Technic
 | Y | Triangle | Last weapon |
 | RB / LB | R1 / L1 | Lethal / tactical grenade from the hotbar. Hold to cook, let go to throw |
 | L3 | L3 | Sprint, again for tac sprint |
-| R3 | R3 | Melee, with a weapon that has one |
+| R3 | R3 | Melee, with any gun |
 | D-pad left / down | D-pad left / down | Fire mode / next item |
 | View | Touchpad or Create | Scoreboard |
 | Menu | Options | Pause |

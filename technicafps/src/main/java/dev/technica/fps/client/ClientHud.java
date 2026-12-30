@@ -95,6 +95,8 @@ public final class ClientHud {
         while (CombatKeys.SWAP.consumeClick()) inventory.selected = lastSlot;
         while (CombatKeys.INTERACT.consumeClick()) interact(mc, player);
 
+        MeleeSwing.tick(player);
+
         GunInfo before = gun;
         try {
             gun = guns.read(player);

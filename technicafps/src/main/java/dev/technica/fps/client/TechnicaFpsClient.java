@@ -42,6 +42,8 @@ public final class TechnicaFpsClient {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ClientHud::onTickStart);
         NeoForge.EVENT_BUS.addListener(ClientHud::onTickEnd);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PadControls::onInput);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, MeleeSwing::beforeHand);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, MeleeSwing::afterHand);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ClientHud::onScroll);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ClientHud.reset());
         // First, before NTGL draws its own crosshair from the same event.
