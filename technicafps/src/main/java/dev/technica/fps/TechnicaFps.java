@@ -2,9 +2,11 @@ package dev.technica.fps;
 
 import com.mojang.logging.LogUtils;
 import dev.technica.fps.compat.CuriosCompat;
+import dev.technica.fps.compat.ntgl.NtglAkimbo;
 import dev.technica.fps.compat.ntgl.NtglMelee;
 import dev.technica.fps.item.FpsItems;
 import dev.technica.fps.network.FpsNetwork;
+import dev.technica.fps.server.Akimbo;
 import dev.technica.fps.server.HudCommand;
 import dev.technica.fps.server.ServerHud;
 import net.minecraft.resources.ResourceLocation;
@@ -31,8 +33,12 @@ public final class TechnicaFps {
         FpsItems.register(modBus);
         FpsNetwork.register(modBus);
         ServerHud.register(modBus);
+        Akimbo.register(modBus);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> HudCommand.register(e.getDispatcher()));
-        if (ModList.get().isLoaded("ntgl")) modBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(NtglMelee::init));
+        if (ModList.get().isLoaded("ntgl")) modBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> {
+            NtglMelee.init();
+            Akimbo.guns = new NtglAkimbo();
+        }));
         if (CURIOS) modBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(CuriosCompat::register));
     }
 

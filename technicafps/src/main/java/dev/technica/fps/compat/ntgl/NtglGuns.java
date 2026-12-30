@@ -1,6 +1,11 @@
 package dev.technica.fps.compat.ntgl;
 
 import com.nukateam.ntgl.client.util.handler.AimingHandler;
+import com.nukateam.ntgl.client.util.handler.ClientReloadHandler;
+import com.nukateam.ntgl.common.foundation.item.interfaces.IWeapon;
+import dev.technica.fps.server.Akimbo;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
 import com.nukateam.ntgl.common.data.WeaponData;
 import com.nukateam.ntgl.common.data.holders.WeaponMode;
 import com.nukateam.ntgl.common.event.GunFireEvent;
@@ -40,11 +45,33 @@ public final class NtglGuns implements GunInfo.Source {
                 if (holder.isAcceptable(s)) reserve += s.getCount() * holder.getValue(s);
             }
         }
+        // NTGL leaves the other gun alone unless both are one-handed.
+        ItemStack other = player.getOffhandItem();
+        WeaponData left = NtglAkimbo.oneHandedGun(player, stack) && NtglAkimbo.oneHandedGun(player, other) ? new WeaponData(other, player) : null;
+        boolean reloading = ModSyncedDataKeys.RELOADING_RIGHT.getValue(player), reloadingLeft = left != null && ModSyncedDataKeys.RELOADING_LEFT.getValue(player);
         var mode = WeaponStateHelper.getFireMode(data);
         return new GunInfo(WeaponStateHelper.getAmmoCount(data), max, unlimited ? -1 : reserve,
+                left == null ? -1 : WeaponStateHelper.getAmmoCount(left), left == null ? -1 : WeaponModifierHelper.getMaxAmmo(left),
                 mode == null ? Component.empty() : mode.getDisplayName(),
-                ModSyncedDataKeys.RELOADING_RIGHT.getValue(player) ? Math.max(1, WeaponModifierHelper.getReloadTime(data)) : 0,
+                reloading || reloadingLeft ? Math.max(1, WeaponModifierHelper.getReloadTime(reloading ? data : left)) : 0,
                 AimingHandler.get().isZooming());
+    }
+
+    @Override
+    public void reload(LocalPlayer player) {
+        ClientReloadHandler.get().startReloading(WeaponMode.PRIMARY);
+    }
+
+    /** A "2" on the icon of a pair, like a stack has. */
+    public static void decorate(RegisterItemDecorationsEvent event) {
+        for (var item : BuiltInRegistries.ITEM) if (item instanceof IWeapon) event.register(item, (g, font, stack, x, y) -> {
+            if (!stack.has(Akimbo.PAIR.get())) return false;
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 200);
+            g.drawString(font, "2", x + 17 - font.width("2"), y + 9, 0xFFFFFFFF, true);
+            g.pose().popPose();
+            return true;
+        });
     }
 
     private static WeaponData grenade(ItemStack stack, LocalPlayer player) {

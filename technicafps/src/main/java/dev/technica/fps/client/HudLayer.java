@@ -103,6 +103,12 @@ final class HudLayer implements LayeredDraw.Layer {
             int left = end - font.width(reserve) - 5;
             String ammo = String.valueOf(gun.ammo());
             text(g, ammo, left - font.width(ammo) * 2, y + 6, 2, gun.ammo() * 4 <= gun.maxAmmo() ? RED : WHITE);
+            if (gun.leftAmmo() >= 0) {
+                left -= font.width(ammo) * 2 + 6;
+                g.fill(left + 2, y + 7, left + 3, y + 19, DIM);
+                String other = String.valueOf(gun.leftAmmo());
+                text(g, other, left - 2 - font.width(other) * 2, y + 6, 2, gun.leftAmmo() * 4 <= gun.leftMax() ? RED : WHITE);
+            }
             Component mode = gun.reloadTime() > 0 ? Component.translatable("technicafps.reloading") : gun.mode();
             text(g, mode.getString(), x + 6, y + 6, 0.75F, accent);
             bar(g, x + 6, y + 23, width - 13, 1, gun.ammo() / (float) gun.maxAmmo(), WHITE);

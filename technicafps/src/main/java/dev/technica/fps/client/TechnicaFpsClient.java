@@ -6,6 +6,9 @@ import dev.technica.fps.compat.MoveCompat;
 import dev.technica.fps.compat.controlify.ControlifyPad;
 import dev.technica.fps.compat.ntgl.NtglGuns;
 import dev.technica.fps.network.FpsNetwork;
+import dev.technica.fps.server.Akimbo;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -20,6 +23,7 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 @Mod(value = TechnicaFps.ID, dist = Dist.CLIENT)
 public final class TechnicaFpsClient {
@@ -33,6 +37,14 @@ public final class TechnicaFpsClient {
             if (ModList.get().isLoaded("ntgl")) e.enqueueWork(() -> ClientHud.setGuns(new NtglGuns()));
             if (ModList.get().isLoaded("controlify")) e.enqueueWork(() -> PadControls.setPad(new ControlifyPad()));
             if (ModList.get().isLoaded("technicamove")) e.enqueueWork(MoveCompat::init);
+        });
+
+        if (ModList.get().isLoaded("ntgl")) modBus.addListener(NtglGuns::decorate);
+        NeoForge.EVENT_BUS.addListener((ItemTooltipEvent e) -> {
+            var guns = Akimbo.guns;
+            if (guns == null) return;
+            if (e.getItemStack().has(Akimbo.PAIR.get())) e.getToolTip().add(Component.translatable("technicafps.pair.split").withStyle(ChatFormatting.GRAY));
+            else if (guns.pistol(e.getItemStack())) e.getToolTip().add(Component.translatable("technicafps.pair.make").withStyle(ChatFormatting.GRAY));
         });
 
         FpsNetwork.onState = ClientHud::onState;

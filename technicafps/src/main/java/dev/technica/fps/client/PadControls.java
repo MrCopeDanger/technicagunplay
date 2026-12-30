@@ -42,7 +42,6 @@ public final class PadControls {
     private static final Set<KeyMapping> HELD = new HashSet<>();
     private static final PadStance STANCE = new PadStance();
     private static int interactTicks = -1;
-    private static KeyMapping tapped;
 
     private static Grenade grenade = Grenade.NONE;
     private static Button grenadeButton;
@@ -93,10 +92,6 @@ public final class PadControls {
         down.addAll(now);
         down.removeAll(STALE);
 
-        if (tapped != null) {
-            hold(tapped, false);
-            tapped = null;
-        }
         stance(player);
         reloadOrInteract();
         if (pressed(Button.Y) && throwing()) endGrenade(player.getInventory());
@@ -146,7 +141,7 @@ public final class PadControls {
         }
         if (interactTicks < 0) return;
         if (!down.contains(Button.X)) {
-            tap(key("key.ntgl.reload"));
+            click(CombatKeys.RELOAD);
             interactTicks = -1;
         } else if (++interactTicks > INTERACT_TICKS) {
             click(CombatKeys.INTERACT);
@@ -221,11 +216,6 @@ public final class PadControls {
         if (on) click(key);
     }
 
-    private static void tap(KeyMapping key) {
-        hold(key, true);
-        tapped = key;
-    }
-
     /** A menu opened, the HUD went off or the player took the mouse. */
     static void stop() {
         HELD.forEach(k -> k.setDown(false));
@@ -239,7 +229,6 @@ public final class PadControls {
         STALE.clear();
         down.clear();
         interactTicks = -1;
-        tapped = null;
         active = false;
     }
 

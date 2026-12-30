@@ -105,9 +105,11 @@ public final class ClientHud {
             guns = p -> null;
             gun = null;
         }
-        AutoReload.tick(gun, inventory.selected);
+        boolean reload = false;
+        while (CombatKeys.RELOAD.consumeClick()) reload = true;
+        Reload.tick(player, gun, reload);
         // Guns that load one round at a time start over with each round.
-        boolean sameRound = gun != null && before != null && gun.ammo() == before.ammo();
+        boolean sameRound = gun != null && before != null && gun.ammo() == before.ammo() && gun.leftAmmo() == before.leftAmmo();
         reloadTicks = gun != null && gun.reloadTime() > 0 && sameRound ? reloadTicks + 1 : 0;
 
         lastSpread = spread;

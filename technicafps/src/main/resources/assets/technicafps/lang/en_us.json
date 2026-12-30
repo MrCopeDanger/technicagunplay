@@ -10,6 +10,8 @@
   "technicafps.on": "HUD on. Press %s to turn it off",
   "technicafps.on.controller": "HUD on. Hold both sticks in to turn it off",
   "technicafps.off": "HUD off",
+  "technicafps.pair.make": "Click it onto another one to pair them. Both must be empty",
+  "technicafps.pair.split": "A pair. Right click to take one out",
   "technicafps.reloading": "RELOADING",
   "key.technicafps.forward": "Move forward",
   "key.technicafps.back": "Move back",
