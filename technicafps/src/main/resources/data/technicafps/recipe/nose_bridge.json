@@ -1,0 +1,39 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "create:precision_mechanism"
+  },
+  "loops": 2,
+  "results": [
+    {
+      "id": "technicafps:nose_bridge"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "technicafps:incomplete_nose_bridge"
+        },
+        {
+          "item": "create:brass_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "technicafps:incomplete_nose_bridge"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "technicafps:incomplete_nose_bridge"
+  }
+}

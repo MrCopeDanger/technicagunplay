@@ -1,0 +1,49 @@
+package dev.technica.fps.client;
+
+import dev.technica.fps.FpsConfig;
+import dev.technica.fps.TechnicaFps;
+import dev.technica.fps.compat.ntgl.NtglGuns;
+import dev.technica.fps.network.FpsNetwork;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.NeoForge;
+
+@Mod(value = TechnicaFps.ID, dist = Dist.CLIENT)
+public final class TechnicaFpsClient {
+    public TechnicaFpsClient(IEventBus modBus, ModContainer container) {
+        // Mods > Technica FPS > Config
+        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+
+        modBus.addListener(CombatKeys::register);
+        modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, TechnicaFps.id("hud"), new HudLayer()));
+        modBus.addListener((FMLClientSetupEvent e) -> {
+            if (ModList.get().isLoaded("ntgl")) e.enqueueWork(() -> ClientHud.setGuns(new NtglGuns()));
+        });
+
+        FpsNetwork.onState = ClientHud::onState;
+        FpsNetwork.onHit = ClientHud::onHit;
+        FpsNetwork.onHurt = ClientHud::onHurt;
+
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ClientHud::onTickStart);
+        NeoForge.EVENT_BUS.addListener(ClientHud::onTickEnd);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ClientHud::onScroll);
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ClientHud.reset());
+        // First, before NTGL draws its own crosshair from the same event.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderGuiLayerEvent.Pre e) -> {
+            if (!ClientHud.state().active()) return;
+            var hidden = FpsConfig.HIDDEN_LAYERS.get();
+            if (hidden.contains(e.getName().toString()) || hidden.contains(e.getName().getNamespace() + ":*")) e.setCanceled(true);
+        });
+    }
+}

@@ -1,0 +1,39 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "technicafps:nose_bridge"
+  },
+  "loops": 2,
+  "results": [
+    {
+      "id": "technicafps:hud_goggles"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "technicafps:incomplete_hud_goggles"
+        },
+        {
+          "item": "technicafps:hud_lens"
+        }
+      ],
+      "results": [
+        {
+          "id": "technicafps:incomplete_hud_goggles"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "technicafps:incomplete_hud_goggles"
+  }
+}

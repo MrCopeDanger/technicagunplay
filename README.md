@@ -1,0 +1,66 @@
+# Technica
+
+Shooter mods for Minecraft 1.21.1 on NeoForge. Two separate mods: install either one or both, on the client and the server.
+
+| Mod | What it does |
+|---|---|
+| `technicamove` | Sprint in any direction, slides, slide jumps and chains, dives, corner peeking, tac sprint |
+| `technicafps` | HUD goggles: a shooter HUD, and shooter controls while it is on |
+
+They work without a gun mod. With Create: Gunsmithing (NTGL) installed, aiming, ammo and reloads are supported.
+
+## technicafps
+
+**Getting the HUD**
+
+- **Goggles.** Worn in the Curios head slot, or the helmet slot when Curios isn't installed. Made with Create deployers:
+  1. Precision Mechanism + 2 Brass Sheets = Nose Bridge
+  2. Glass + Electron Tube = HUD Lens
+  3. Nose Bridge + 2 HUD Lenses = HUD Goggles
+- **Command.** `/hud` in your own singleplayer world, with or without cheats, or as an operator.
+- **Everyone on a server.** `/hud everyone`, or `access = "EVERYONE"` in the server config. `/hud goggles` goes back.
+
+Operators can use `/hud on PLAYER` and `/hud off PLAYER`. The `` ` `` key turns an available HUD on and off.
+
+**Controls while the HUD is on.** Normal key bindings stop working. Screens and chat keep their normal keys, and your saved bindings are never changed.
+
+| Action | Key | Action | Key |
+|---|---|---|---|
+| Move | W A S D | Weapon 1 to 5 | 1 to 5, or the wheel |
+| Sprint, tac sprint | Left Shift | Last weapon | X |
+| Crouch, slide | C | Interact | F |
+| Dive, prone | Left Ctrl | Reload | R |
+| Jump | Space | Fire mode | B |
+| Shoot, aim | Left, right click | Melee, extra attack | V |
+| Peek while aiming | Q, E | Alternate fire | Left Alt |
+| Scoreboard | Tab | Ammo type, inspect, attachments | N, I, Z |
+
+Change them in Options > Controls > Key Binds. Change the look in Mods > Technica FPS > Config.
+
+**Item textures** are not made yet, so items show Minecraft's missing texture. Put 16x16 PNG files in
+`technicafps/src/main/resources/assets/technicafps/textures/item/`: `nose_bridge`, `incomplete_nose_bridge`, `hud_lens`,
+`hud_goggles`, `incomplete_hud_goggles`.
+
+## technicamove
+
+| Move | How |
+|---|---|
+| Sprint any direction | Sprint + a direction |
+| Tac sprint | Press sprint again while sprinting |
+| Slide | Crouch while sprinting |
+| Slide jump | Jump during a slide |
+| Slide chain | Slide, jump, aim in the air, slide on landing |
+| Dive | Dive key in the air. Hold it to stay prone |
+
+Operators tune it live: `/movement get`, `/movement set SETTING VALUE`.
+
+## Build
+
+Needs Java 21. Jars end up in `*/build/libs/`.
+
+```
+./gradlew build
+./gradlew :technicamove:runGameTestServer :technicafps:runGameTestServer
+```
+
+All rights reserved.

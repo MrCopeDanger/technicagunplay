@@ -1,0 +1,40 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+[[mods]]
+modId="technicafps"
+version="${version}"
+displayName="Technica FPS"
+description="HUD goggles: a shooter HUD and shooter controls."
+[[mixins]]
+config="technicafps.mixins.json"
+[[dependencies.technicafps]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.228,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.technicafps]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.technicafps]]
+modId="ntgl"
+type="optional"
+versionRange="[3.1.7,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.technicafps]]
+modId="curios"
+type="optional"
+versionRange="[9.0,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.technicafps]]
+modId="technicamove"
+type="optional"
+versionRange="[0.3.0,)"
+ordering="AFTER"
+side="BOTH"
