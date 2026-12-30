@@ -1,6 +1,6 @@
 # Technica
 
-Shooter mods for Minecraft 1.21.1 on NeoForge. Two separate mods: install either one or both, on the client and the server.
+Shooter mods for Minecraft 1.21.1 on NeoForge. Download the jars from [Releases](https://github.com/MrCopeDanger/technicagunplay/releases). Two separate mods: install either one or both, on the client and the server.
 
 | Mod | What it does |
 |---|---|

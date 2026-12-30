@@ -1,0 +1,26 @@
+# Push a tag to build both mods, test them and post the jars. The tag's message becomes the release notes.
+name: Release
+on:
+  push:
+    tags: ['*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: ./gradlew build :technicamove:runGameTestServer :technicafps:runGameTestServer
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          git tag -l --format='%(contents:body)' "$TAG" > notes.md
+          gh release create "$TAG" technica*/build/libs/*.jar --verify-tag \
+            --title "$(git tag -l --format='%(contents:subject)' "$TAG")" --notes-file notes.md
