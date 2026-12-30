@@ -50,10 +50,9 @@ final class Reload {
             tries = TRIES;
             return;
         }
-        boolean two = gun.leftAmmo() >= 0;
-        boolean full = gun.ammo() >= gun.maxAmmo() && gun.leftAmmo() >= gun.leftMax();
-        boolean empty = FpsConfig.AUTO_RELOAD.get() && (gun.ammo() <= 0 || two && gun.leftAmmo() <= 0);
-        if (full || gun.reserve() == 0 || PadControls.throwing() || !wanted && !empty) {
+        boolean right = gun.canReload(), left = gun.leftCanReload();
+        boolean empty = FpsConfig.AUTO_RELOAD.get() && (right && gun.ammo() <= 0 || left && gun.leftAmmo() <= 0);
+        if (!right && !left || PadControls.throwing() || !wanted && !empty) {
             reset();
             return;
         }
@@ -61,7 +60,7 @@ final class Reload {
         wait = RETRY;
         tries--;
         wanted = true;
-        ClientHud.guns().reload(player, two && gun.leftAmmo() * gun.maxAmmo() < gun.ammo() * gun.leftMax());
+        ClientHud.guns().reload(player, left && (!right || gun.leftAmmo() * gun.maxAmmo() < gun.ammo() * gun.leftMax()));
     }
 
     /**
@@ -71,14 +70,14 @@ final class Reload {
     static void holdTriggers() {
         GunInfo gun = ClientHud.gun;
         var options = Minecraft.getInstance().options;
-        boolean on = ClientHud.state().active() && gun != null && gun.shoots() && gun.reserve() != 0 && !PadControls.throwing()
+        boolean on = ClientHud.state().active() && gun != null && gun.shoots() && !PadControls.throwing()
                 && (FpsConfig.AUTO_RELOAD.get() || gun.reloadTime() > 0);
-        rightStuck = on && stuck(options.keyAttack, rightStuck, gun.ammo(), gun.maxAmmo());
-        leftStuck = on && gun.leftAmmo() >= 0 && stuck(options.keyUse, leftStuck, gun.leftAmmo(), gun.leftMax());
+        rightStuck = on && gun.canReload() && stuck(options.keyAttack, rightStuck, gun.ammo());
+        leftStuck = on && gun.leftCanReload() && stuck(options.keyUse, leftStuck, gun.leftAmmo());
     }
 
-    private static boolean stuck(KeyMapping trigger, boolean before, int ammo, int max) {
-        if (!trigger.isDown() || (before ? ammo >= max : ammo > 0)) return false;
+    private static boolean stuck(KeyMapping trigger, boolean before, int ammo) {
+        if (!trigger.isDown() || !before && ammo > 0) return false;
         trigger.setDown(false);
         if (!before && FpsConfig.AUTO_RELOAD.get()) pulled = true;
         return true;

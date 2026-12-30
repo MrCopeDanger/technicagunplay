@@ -9,10 +9,11 @@ import net.minecraft.network.chat.Component;
  * @param reserve    rounds in the inventory, -1 when unlimited
  * @param leftAmmo   rounds in the gun in the other hand, -1 without one
  * @param leftMax    -1 without one
+ * @param canReload  not full, and there are rounds for it
  * @param shoots     false for a hammer, for example
  * @param reloadTime ticks a reload takes, 0 when not reloading
  */
-public record GunInfo(int ammo, int maxAmmo, int reserve, int leftAmmo, int leftMax, boolean shoots, Component mode, int reloadTime, boolean aiming) {
+public record GunInfo(int ammo, int maxAmmo, int reserve, int leftAmmo, int leftMax, boolean canReload, boolean leftCanReload, boolean shoots, Component mode, int reloadTime, boolean aiming) {
     public interface Source {
         /** Null when the player holds no gun this source knows. */
         GunInfo read(LocalPlayer player);

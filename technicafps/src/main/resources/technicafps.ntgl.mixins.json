@@ -4,6 +4,6 @@
   "package": "dev.technica.fps.compat.ntgl.mixin",
   "plugin": "dev.technica.fps.compat.ntgl.NtglMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["NbtUtilsMixin", "WeaponModifierHelperMixin"],
+  "mixins": ["NbtUtilsMixin", "ServerPlayHandlerMixin", "WeaponModifierHelperMixin"],
   "injectors": { "defaultRequire": 0 }
 }

@@ -178,7 +178,8 @@ public final class Akimbo {
     }
 
     private static void onToss(ItemTossEvent event) {
-        if (!(event.getPlayer() instanceof ServerPlayer player)) return;
+        // Someone who left was saved with the second gun already, and only then drops what was on the cursor.
+        if (!(event.getPlayer() instanceof ServerPlayer player) || player.hasDisconnected()) return;
         ItemStack tossed = event.getEntity().getItem();
         tossed.remove(SECOND.get());
         UUID id = player.getOffhandItem().get(SECOND.get());
@@ -211,7 +212,8 @@ public final class Akimbo {
             target.remove(PAIR.get());
             event.getCarriedSlotAccess().set(second);
         }
-        slot.setChanged();
+        // Not setChanged: some modded containers only save what is set.
+        slot.set(target);
         event.setCanceled(true);
     }
 

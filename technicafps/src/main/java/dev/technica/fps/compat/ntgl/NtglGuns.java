@@ -15,6 +15,7 @@ import com.nukateam.ntgl.common.event.GunFireEvent;
 import com.nukateam.ntgl.common.foundation.init.ModSyncedDataKeys;
 import com.nukateam.ntgl.common.foundation.item.StunGrenadeItem;
 import com.nukateam.ntgl.common.foundation.item.interfaces.IThrowable;
+import com.nukateam.ntgl.common.util.util.InventoryUtil;
 import com.nukateam.ntgl.common.util.util.WeaponModifierHelper;
 import com.nukateam.ntgl.common.util.util.WeaponStateHelper;
 import dev.technica.fps.client.ClientHud;
@@ -38,24 +39,30 @@ public final class NtglGuns implements GunInfo.Source {
         if (!WeaponModifierHelper.isWeaponItem(stack)) return null;
         WeaponData data = new WeaponData(stack, player);
         int max = WeaponModifierHelper.getMaxAmmo(data);
-        boolean unlimited = player.isCreative() || WeaponStateHelper.isAmmoIgnored(data);
-        int reserve = max > 0 && !unlimited ? reserve(player, data) : 0;
+        int ammo = WeaponStateHelper.getAmmoCount(data);
+        int reserve = max > 0 ? reserve(player, data) : 0;
         // NTGL leaves the other gun alone unless both are one-handed.
         ItemStack other = player.getOffhandItem();
         WeaponData left = NtglAkimbo.oneHandedGun(player, stack) && NtglAkimbo.oneHandedGun(player, other) ? new WeaponData(other, player) : null;
-        if (reserve == 0 && left != null && !unlimited) reserve = reserve(player, left);
+        int leftAmmo = left == null ? -1 : WeaponStateHelper.getAmmoCount(left), leftMax = left == null ? -1 : WeaponModifierHelper.getMaxAmmo(left);
+        int leftReserve = left == null ? 0 : reserve(player, left);
         boolean reloading = ModSyncedDataKeys.RELOADING_RIGHT.getValue(player), reloadingLeft = left != null && ModSyncedDataKeys.RELOADING_LEFT.getValue(player);
         var mode = WeaponStateHelper.getFireMode(data);
-        return new GunInfo(WeaponStateHelper.getAmmoCount(data), max, unlimited ? -1 : reserve,
-                left == null ? -1 : WeaponStateHelper.getAmmoCount(left), left == null ? -1 : WeaponModifierHelper.getMaxAmmo(left),
+        return new GunInfo(ammo, max, reserve == 0 ? leftReserve : reserve, leftAmmo, leftMax,
+                canReload(data, ammo, max, reserve), left != null && canReload(left, leftAmmo, leftMax, leftReserve),
                 WeaponModifierHelper.getWeaponAction(data) == WeaponAction.SHOT,
                 mode == null ? Component.empty() : mode.getDisplayName(),
                 reloading || reloadingLeft ? Math.max(1, WeaponModifierHelper.getReloadTime(reloading ? data : left)) : 0,
                 AimingHandler.get().isZooming());
     }
 
-    /** Rounds the player has for a gun. Like NTGL, an empty gun may change to another type when its own has run out. */
+    private static boolean canReload(WeaponData data, int ammo, int max, int reserve) {
+        return ammo < max && reserve != 0 && !WeaponStateHelper.isAmmoIgnored(data);
+    }
+
+    /** Rounds the player has for a gun, -1 when unlimited. Like NTGL, an empty gun may change to another type when its own has run out. */
     private static int reserve(LocalPlayer player, WeaponData data) {
+        if (player.isCreative() || WeaponStateHelper.isAmmoIgnored(data)) return -1;
         int count = count(player, WeaponStateHelper.getCurrentAmmo(data));
         if (count > 0 || WeaponStateHelper.getAmmoCount(data) > 0) return count;
         for (AmmoHolder other : WeaponModifierHelper.getAmmoItems(data)) {
@@ -73,7 +80,10 @@ public final class NtglGuns implements GunInfo.Source {
             ItemStack stack = inventory.getItem(i);
             if (ammo.isAcceptable(stack)) count += stack.getCount() * ammo.getValue(stack);
         }
-        return count;
+        if (count > 0) return count;
+        // NTGL also loads from a worn backpack, and only tells us about one stack in it.
+        ItemStack stack = InventoryUtil.findPlayerAmmo(player, ammo).stack();
+        return stack.isEmpty() ? 0 : stack.getCount() * ammo.getValue(stack);
     }
 
     @Override

@@ -201,6 +201,22 @@ public final class HudGameTests {
             tick(p);
             h.assertTrue(menu.getCarried().is(Items.STICK) && p.getOffhandItem().isEmpty() && bag.getItem(0).is(Items.STICK), "split went wrong");
             h.assertFalse(menu.getCarried().has(Akimbo.SECOND.get()) || bag.getItem(0).has(Akimbo.PAIR.get()), "marks left after a split");
+
+            // Leaving with the pair on the cursor: the player is saved first, so the second gun stays with them.
+            bag.clearContent();
+            menu.setCarried(ItemStack.EMPTY);
+            FpsApi.setGranted(p, true);
+            bag.setItem(0, gun("right"));
+            bag.offhand.set(0, gun("left"));
+            tick(p);
+            hands(h, p, "right", "left", "not a pair", true);
+            ItemStack cursor = bag.removeItemNoUpdate(0);
+            p.disconnect();
+            dropped = p.drop(cursor, false);
+            var pair = dropped.getItem().get(Akimbo.PAIR.get());
+            h.assertTrue(p.getOffhandItem().is(Items.STICK), "second gun gone after leaving");
+            h.assertTrue(pair == null || pair.second().copyOne().isEmpty(), "second gun copied by leaving");
+            dropped.discard();
         } finally {
             Akimbo.guns = guns;
         }
