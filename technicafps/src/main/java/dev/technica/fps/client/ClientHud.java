@@ -92,7 +92,11 @@ public final class ClientHud {
         if (!state.active()) return;
 
         Inventory inventory = player.getInventory();
-        while (CombatKeys.SWAP.consumeClick()) inventory.selected = lastSlot;
+        while (CombatKeys.SWAP.consumeClick()) {
+            // Right after joining there is no last weapon.
+            if (lastSlot == inventory.selected) cycleSlot(1);
+            else inventory.selected = lastSlot;
+        }
         while (CombatKeys.INTERACT.consumeClick()) interact(mc, player);
 
         MeleeSwing.tick(player);

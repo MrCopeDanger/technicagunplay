@@ -125,7 +125,7 @@ public final class HudGameTests {
         Akimbo.guns = new Akimbo.Guns() {
             @Override public boolean pistol(ItemStack s) { return s.is(Items.STICK); }
             @Override public boolean unloaded(Player p, ItemStack s) { return !s.has(DataComponents.CUSTOM_NAME); }
-            @Override public boolean both(Player p, ItemStack a, ItemStack b) { return a.is(Items.STICK) && b.is(Items.STICK); }
+            @Override public boolean both(Player p, ItemStack a, ItemStack b) { return (a.is(Items.STICK) || a.is(Items.BLAZE_ROD)) && b.is(Items.STICK); }
         };
         try {
             ServerPlayer p = player(h);
@@ -201,6 +201,15 @@ public final class HudGameTests {
             tick(p);
             h.assertTrue(menu.getCarried().is(Items.STICK) && p.getOffhandItem().isEmpty() && bag.getItem(0).is(Items.STICK), "split went wrong");
             h.assertFalse(menu.getCarried().has(Akimbo.SECOND.get()) || bag.getItem(0).has(Akimbo.PAIR.get()), "marks left after a split");
+
+            // A one-handed gun that is no pistol doesn't swallow one.
+            bag.clearContent();
+            menu.setCarried(ItemStack.EMPTY);
+            FpsApi.setGranted(p, true);
+            bag.setItem(0, new ItemStack(Items.BLAZE_ROD));
+            bag.offhand.set(0, gun("left"));
+            tick(p);
+            h.assertFalse(bag.getItem(0).has(Akimbo.PAIR.get()) || p.getOffhandItem().isEmpty(), "paired with a gun that is no pistol");
 
             // Leaving with the pair on the cursor: the player is saved first, so the second gun stays with them.
             bag.clearContent();

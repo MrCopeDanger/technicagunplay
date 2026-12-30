@@ -93,11 +93,15 @@ final class HudLayer implements LayeredDraw.Layer {
         GunInfo gun = ClientHud.gun;
         Font font = mc.font;
         String name = held.getHoverName().getString();
-        int width = Math.max(110, font.width(name) + 14), x = w - MARGIN - width, y = h - MARGIN - 38, end = x + width - 7;
+        boolean loads = gun != null && gun.maxAmmo() > 0;
+        // Left of the name: above it two ammo counts can need the room. Always room for either text, so the panel keeps its size.
+        Component reloading = Component.translatable("technicafps.reloading");
+        int modeWidth = loads ? Math.max(font.width(reloading), font.width(gun.mode())) * 3 / 4 + 6 : 0;
+        int width = Math.max(110, font.width(name) + modeWidth + 14), x = w - MARGIN - width, y = h - MARGIN - 38, end = x + width - 7;
         g.fill(x, y, x + width, y + 38, panel);
         g.fill(x + width - 2, y, x + width, y + 38, accent);
         right(g, name, end, y + 27, WHITE);
-        if (gun != null && gun.maxAmmo() > 0) {
+        if (loads) {
             String reserve = gun.reserve() < 0 ? "\u221E" : String.valueOf(gun.reserve());
             right(g, reserve, end, y + 12, DIM);
             int left = end - font.width(reserve) - 5;
@@ -109,8 +113,8 @@ final class HudLayer implements LayeredDraw.Layer {
                 String other = String.valueOf(gun.leftAmmo());
                 text(g, other, left - 2 - font.width(other) * 2, y + 6, 2, gun.leftAmmo() * 4 <= gun.leftMax() ? RED : WHITE);
             }
-            Component mode = gun.reloadTime() > 0 ? Component.translatable("technicafps.reloading") : gun.mode();
-            text(g, mode.getString(), x + 6, y + 6, 0.75F, accent);
+            Component mode = gun.reloadTime() > 0 ? reloading : gun.mode();
+            text(g, mode.getString(), x + 6, y + 28, 0.75F, accent);
             bar(g, x + 6, y + 23, width - 13, 1, gun.ammo() / (float) gun.maxAmmo(), WHITE);
         } else if (held.isDamageableItem()) {
             right(g, String.valueOf(held.getMaxDamage() - held.getDamageValue()), end, y + 8, DIM);

@@ -54,7 +54,7 @@ public final class Akimbo {
 
     /** What a gun mod has to tell us. */
     public interface Guns {
-        /** Can be paired by hand in the inventory. */
+        /** Can be half of a pair. Some bigger guns count as one-handed too. */
         boolean pistol(ItemStack stack);
         boolean unloaded(Player player, ItemStack stack);
         /** These two can be held and fired together. */
@@ -164,11 +164,11 @@ public final class Akimbo {
     /** A pistol the player put in the off hand joins one in the hotbar: the same kind if there is one. */
     private static void link(ServerPlayer player) {
         ItemStack off = player.getOffhandItem();
-        if (!plain(off)) return;
+        if (!plain(off) || !guns.pistol(off)) return;
         List<ItemStack> hotbar = new ArrayList<>();
         hotbar.add(player.getMainHandItem());
         hotbar.addAll(player.getInventory().items.subList(0, 9));
-        hotbar.removeIf(s -> !plain(s) || !guns.both(player, s, off));
+        hotbar.removeIf(s -> !plain(s) || !guns.pistol(s) || !guns.both(player, s, off));
         if (hotbar.isEmpty()) return;
         ItemStack partner = hotbar.stream().filter(s -> ItemStack.isSameItem(s, off)).findFirst().orElse(hotbar.getFirst());
         UUID id = UUID.randomUUID();
