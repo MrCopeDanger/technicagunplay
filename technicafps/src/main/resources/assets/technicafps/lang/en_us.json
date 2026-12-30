@@ -57,6 +57,7 @@
   "technicafps.configuration.slots": "Hotbar slots",
   "technicafps.configuration.lowHealthEdges": "Red edges at low health",
   "technicafps.configuration.hideJade": "Hide block and mob tooltip",
+  "technicafps.configuration.autoReload": "Reload when empty",
   "technicafps.configuration.controllerLayout": "Shooter layout on controllers",
   "technicafps.configuration.hiddenLayers": "HUD parts to hide",
   "technicafps.configuration.allowedKeys": "Normal keys that keep working"

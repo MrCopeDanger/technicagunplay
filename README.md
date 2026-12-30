@@ -39,6 +39,8 @@ Change them in Options > Controls > Key Binds. Change the look in Mods > Technic
 
 **Melee** (V, or R3) hits with any gun while the HUD is on. Guns with a melee attack of their own, such as one with a bayonet, use that. Damage (10, half a player's health), reach and delay are `meleeDamage`, `meleeRange` and `meleeCooldown` in `config/technicafps-server.toml`.
 
+**Auto reload:** an empty gun reloads by itself while the HUD is on, if you have ammo for it. Turn it off with "Reload when empty" in Mods > Technica FPS > Config.
+
 **Controllers** need [Controlify](https://modrinth.com/mod/controlify). While the HUD is on, the buttons follow a modern shooter's default layout. Your saved Controlify buttons are never changed.
 
 | Xbox | PlayStation | Action |

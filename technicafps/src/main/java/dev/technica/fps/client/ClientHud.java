@@ -105,6 +105,7 @@ public final class ClientHud {
             guns = p -> null;
             gun = null;
         }
+        AutoReload.tick(gun, inventory.selected);
         // Guns that load one round at a time start over with each round.
         boolean sameRound = gun != null && before != null && gun.ammo() == before.ammo();
         reloadTicks = gun != null && gun.reloadTime() > 0 && sameRound ? reloadTicks + 1 : 0;
