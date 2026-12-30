@@ -10,6 +10,8 @@ description="HUD goggles: a shooter HUD and shooter controls."
 config="technicafps.mixins.json"
 [[mixins]]
 config="technicafps.controlify.mixins.json"
+[[mixins]]
+config="technicafps.ntgl.mixins.json"
 [[dependencies.technicafps]]
 modId="neoforge"
 type="required"

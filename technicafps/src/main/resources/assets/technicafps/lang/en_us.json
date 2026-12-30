@@ -45,6 +45,7 @@
   "technicafps.configuration.lockKeys": "Swap controls while the HUD is on",
   "technicafps.configuration.meleeDamage": "Melee damage with any gun",
   "technicafps.configuration.meleeRange": "Melee reach",
+  "technicafps.configuration.beltReloadRounds": "Belt revolver: rounds loaded a second",
   "technicafps.configuration.meleeCooldown": "Melee delay in ticks",
   "technicafps.configuration.scale": "HUD size",
   "technicafps.configuration.accentColor": "Accent colour",

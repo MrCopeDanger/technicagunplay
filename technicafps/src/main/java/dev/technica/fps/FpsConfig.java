@@ -16,7 +16,7 @@ public final class FpsConfig {
     public static final ModConfigSpec.EnumValue<Access> ACCESS;
     public static final ModConfigSpec.BooleanValue LOCK_KEYS;
     public static final ModConfigSpec.DoubleValue MELEE_DAMAGE, MELEE_RANGE;
-    public static final ModConfigSpec.IntValue MELEE_COOLDOWN;
+    public static final ModConfigSpec.IntValue MELEE_COOLDOWN, BELT_ROUNDS;
 
     public static final ModConfigSpec CLIENT;
     public static final ModConfigSpec.DoubleValue SCALE, PANEL_OPACITY;
@@ -35,6 +35,8 @@ public final class FpsConfig {
                 .defineInRange("meleeDamage", 10.0, 0.0, 100.0);
         MELEE_RANGE = s.comment("Reach of that hit in blocks").defineInRange("meleeRange", 2.5, 1.0, 6.0);
         MELEE_COOLDOWN = s.comment("Ticks between two of those hits, 20 is a second").defineInRange("meleeCooldown", 15, 1, 100);
+        BELT_ROUNDS = s.comment("Rounds a revolver with a belt loads each second. It holds 12. The gun mod's own speed is 1")
+                .defineInRange("beltReloadRounds", 4, 1, 12);
         SERVER = s.build();
 
         var c = new ModConfigSpec.Builder();
