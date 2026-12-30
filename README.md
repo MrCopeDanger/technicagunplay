@@ -39,7 +39,7 @@ Change them in Options > Controls > Key Binds. Change the look in Mods > Technic
 
 **Melee** (V, or R3) hits with any gun while the HUD is on. Guns with a melee attack of their own, such as one with a bayonet, use that. Damage (10, half a player's health), reach and delay are `meleeDamage`, `meleeRange` and `meleeCooldown` in `config/technicafps-server.toml`.
 
-**Akimbo:** click an empty revolver or flintlock onto another empty one of the same kind to make a pair in one slot. Right click the pair to take one out. With the HUD on, a pistol in the off hand also joins one in your hotbar. The second pistol comes out when you hold the pair and goes away when you switch, so you can aim your other guns. Right trigger or left click fires the right one, left trigger or right click the left one. One reload press loads both. The off hand must be empty.
+**Akimbo:** click an empty revolver or flintlock onto another empty one of the same kind to make a pair in one slot. Right click the pair to take one out. With the HUD on, a pistol in the off hand also joins one in your hotbar. The second pistol comes out when you hold the pair and goes away when you switch, so you can aim your other guns. Right trigger or left click fires the right one, left trigger or right click the left one. One reload press loads both. To change the second one's attachments, take it out of the pair first. The off hand must be empty.
 
 **Auto reload:** an empty gun reloads by itself while the HUD is on, if you have ammo for it. With two pistols the emptier one goes first. Turn it off with "Reload when empty" in Mods > Technica FPS > Config.
 
@@ -61,10 +61,6 @@ Change them in Options > Controls > Key Binds. Change the look in Mods > Technic
 | Hold L3 + R3 | Hold L3 + R3 | HUD on or off |
 
 D-pad up and right do nothing yet. Paddles and other buttons the layout doesn't use keep what you put on them in Controlify. To keep your own buttons, turn off "Shooter layout on controllers" in Mods > Technica FPS > Config.
-
-**Item textures** are not made yet, so items show Minecraft's missing texture. Put 16x16 PNG files in
-`technicafps/src/main/resources/assets/technicafps/textures/item/`: `nose_bridge`, `incomplete_nose_bridge`, `hud_lens`,
-`hud_goggles`, `incomplete_hud_goggles`.
 
 ## technicamove
 
