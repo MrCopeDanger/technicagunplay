@@ -20,6 +20,11 @@ public final class MovementApi {
         ServerMovement.setEnabled(player, enabled);
     }
 
+    /** Server only. Something else moved this player and lets go of them now: don't correct the speed they still have. */
+    public static void expectLaunch(ServerPlayer player) {
+        ServerMovement.expectLaunch(player);
+    }
+
     public static boolean isAiming(Player player) {
         return AimProviders.isAiming(player);
     }

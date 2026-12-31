@@ -307,6 +307,17 @@ public final class LocalMovement {
         return Math.abs(drop) < 1.0E-3 ? 0 : drop;
     }
 
+    /** See {@link dev.technica.move.api.client.Launch}. */
+    public static void launch(LocalPlayer player, Vec3 velocity, boolean slide) {
+        if (!MovementApi.isEnabled(player)) return;
+        claim(player);
+        MovementEngine.launch(STATE, slide, MoveConfig.tuning());
+        player.setOnGround(false);
+        player.setDeltaMovement(velocity);
+        realVelocity = new Vec2d(velocity.x, velocity.z);
+        motionAtTickEnd = velocity;
+    }
+
     /** The server overruled us: rejected move, movement switched on or off, login or respawn. */
     static void onCorrection(MovementSnapshot snapshot) {
         if (!snapshot.tacSprint()) TAC_SPRINT.stop();

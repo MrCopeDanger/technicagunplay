@@ -601,4 +601,38 @@ class MovementEngineTest {
                     recent, S, sinceAir < 10, t), from + " " + chain + " -> " + sim.phase() + " " + sim.state.chainCount);
         }
     }
+
+    /** Let go by a zip line: in the air, faster than a sprint, and not sprinting. */
+    private static Sim launched(boolean crouch) {
+        Sim sim = new Sim();
+        sim.velocity = new Vec2d(1.6 * Sim.S, 0);
+        sim.sprinting = false;
+        sim.onGround = false;
+        sim.y = 1;
+        MovementEngine.launch(sim.state, crouch, sim.t);
+        sim.held = crouch;
+        return sim;
+    }
+
+    @Test void launchKeepsSpeedAndSlidesOnLanding() {
+        Sim sim = launched(true);
+        while (!sim.onGround) sim.tick();
+        assertTrue(sim.speed() > 1.1, "speed in the air: " + sim.speed());
+        assertTrue(sim.tick().signals().contains(Signal.SLIDE_START), "slides at once");
+        assertEquals(SLIDE, sim.phase());
+    }
+
+    @Test void launchSlidesWhenCrouchIsPressedInTheAir() {
+        Sim sim = launched(false);
+        sim.tick();
+        sim.press = sim.held = true;
+        while (!sim.onGround) sim.tick();
+        assertTrue(sim.tick().signals().contains(Signal.SLIDE_START));
+    }
+
+    @Test void launchWithoutCrouchJustLands() {
+        Sim sim = launched(false);
+        for (int i = 0; i < 40; i++) sim.tick();
+        assertEquals(NONE, sim.phase());
+    }
 }

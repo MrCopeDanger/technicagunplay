@@ -82,6 +82,12 @@ public final class ServerMovement {
         if (now.enabled() != enabled) overrule(player, now.withEnabled(enabled));
     }
 
+    public static void expectLaunch(ServerPlayer player) {
+        Tracker tracker = tracker(player);
+        tracker.pushed = true;
+        tracker.grace = Math.max(tracker.grace, PUSH_GRACE);
+    }
+
     /** New settings. The clients hear of them a moment later and must not be corrected for that. */
     public static void tuningChanged(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {

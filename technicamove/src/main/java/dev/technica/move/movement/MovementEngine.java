@@ -50,6 +50,20 @@ public final class MovementEngine {
         return result;
     }
 
+    /**
+     * Something else let go of the player at speed, such as a zip line. They fly on as after a slide jump, and may slide on landing without
+     * sprinting: that counts as one more slide of a chain.
+     *
+     * @param slide crouch was already pressed: slide as soon as they land
+     */
+    public static void launch(MovementState state, boolean slide, MovementTuning t) {
+        state.reset();
+        enter(state, MovePhase.AIR);
+        state.chainPrimed = true;
+        state.wasOnGround = false;
+        if (slide) state.slideBuffer = t.slideBufferTicks() + 1;
+    }
+
     private static MoveResult none(MovementState state, MoveInput in, MovementTuning t, EnumSet<Signal> signals) {
         if (!in.onGround()) return in.divePressed() ? startDive(state, in, t, signals) : vanilla(signals);
         if (canSlide(state, in, t, false)) return startSlide(state, in, t, false, signals);
