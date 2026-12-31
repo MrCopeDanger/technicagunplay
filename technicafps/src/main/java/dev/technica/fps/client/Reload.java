@@ -52,7 +52,7 @@ final class Reload {
         }
         boolean right = gun.canReload(), left = gun.leftCanReload();
         boolean empty = FpsConfig.AUTO_RELOAD.get() && (right && gun.ammo() <= 0 || left && gun.leftAmmo() <= 0);
-        if (!right && !left || PadControls.throwing() || !wanted && !empty) {
+        if (!right && !left || Throwing.busy() || !wanted && !empty) {
             reset();
             return;
         }
@@ -70,7 +70,7 @@ final class Reload {
     static void holdTriggers() {
         GunInfo gun = ClientHud.gun;
         var options = Minecraft.getInstance().options;
-        boolean on = ClientHud.state().active() && gun != null && gun.shoots() && !PadControls.throwing()
+        boolean on = ClientHud.state().active() && gun != null && gun.shoots() && !Throwing.busy()
                 && (FpsConfig.AUTO_RELOAD.get() || gun.reloadTime() > 0);
         rightStuck = on && gun.canReload() && stuck(options.keyAttack, rightStuck, gun.ammo());
         leftStuck = on && gun.leftCanReload() && stuck(options.keyUse, leftStuck, gun.leftAmmo());

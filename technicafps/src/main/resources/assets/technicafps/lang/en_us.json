@@ -40,6 +40,8 @@
   "key.technicafps.weapon_3": "Weapon 3",
   "key.technicafps.weapon_4": "Weapon 4",
   "key.technicafps.weapon_5": "Weapon 5",
+  "key.technicafps.lethal": "Lethal grenade (hold to cook)",
+  "key.technicafps.tactical": "Tactical grenade (hold to cook)",
   "key.technicafps.scoreboard": "Scoreboard",
   "technicafps.configuration.title": "Technica FPS",
   "technicafps.configuration.access": "Who can use the HUD",

@@ -37,7 +37,7 @@ public final class CombatKeys {
 
     public static final KeyMapping TOGGLE = new KeyMapping("key.technicafps.toggle", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_GRAVE_ACCENT, "key.categories.technicafps");
-    static final KeyMapping INTERACT, SWAP, RELOAD;
+    static final KeyMapping INTERACT, SWAP, LETHAL, TACTICAL, RELOAD;
 
     static {
         add("forward", GLFW.GLFW_KEY_W, "key.forward");
@@ -61,6 +61,8 @@ public final class CombatKeys {
         add("lean_right", GLFW.GLFW_KEY_E, "key.technicamove.lean_right");
         INTERACT = add("interact", GLFW.GLFW_KEY_F, null);
         SWAP = add("swap", GLFW.GLFW_KEY_X, null);
+        LETHAL = add("lethal", GLFW.GLFW_KEY_G, null);
+        TACTICAL = add("tactical", GLFW.GLFW_KEY_H, null);
         for (int i = 1; i <= 5; i++) add("weapon_" + i, GLFW.GLFW_KEY_0 + i, "key.hotbar." + i);
         add("scoreboard", GLFW.GLFW_KEY_TAB, "key.playerlist");
     }

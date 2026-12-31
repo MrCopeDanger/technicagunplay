@@ -27,10 +27,6 @@ public final class PadControls {
     private static final int TOGGLE_TICKS = 10;
     /** Ticks X is held to interact instead of reloading. */
     private static final int INTERACT_TICKS = 5;
-    /** Drawing a grenade is timed by the server, so leave it some slack. */
-    private static final int DRAW_SLACK = 4;
-
-    private enum Grenade {NONE, DRAW, COOK, THROW}
 
     private static Pad pad;
     /** Name of the movement phase, null while technicamove is off for the player or not installed. */
@@ -48,9 +44,6 @@ public final class PadControls {
     private static BooleanSupplier elseThere = () -> false;
     private static Runnable elseAction = () -> {};
 
-    private static Grenade grenade = Grenade.NONE;
-    private static Button grenadeButton;
-    private static int grenadeTicks, grenadeSlot, gunSlot;
 
     public static void setPad(Pad p) { pad = p; }
     public static void setMoves(Function<LocalPlayer, String> source) { moves = source; }
@@ -76,8 +69,8 @@ public final class PadControls {
         return pad != null && pad.down() != null;
     }
 
-    /** The grenade in hand is only visiting: "last weapon" must not remember it. */
-    static boolean throwing() { return grenade != Grenade.NONE; }
+    static boolean lethal() { return active && down.contains(Button.RB); }
+    static boolean tactical() { return active && down.contains(Button.LB); }
 
     /** Before the game handles its keys. */
     static void tick(Minecraft mc, LocalPlayer player) {
@@ -104,14 +97,13 @@ public final class PadControls {
 
         stance(player);
         reloadOrInteract(mc, player);
-        if (pressed(Button.Y) && throwing()) endGrenade(player.getInventory());
+        if (pressed(Button.Y) && Throwing.busy()) Throwing.cancel(player.getInventory());
         else if (pressed(Button.Y)) click(CombatKeys.SWAP);
         // Both sticks switch the HUD, so the right one is no melee while the left one is in.
         hold(key("key.ntgl.melee"), down.contains(Button.RS) && !down.contains(Button.LS));
         hold(key("key.ntgl.fire_select"), down.contains(Button.LEFT));
         hold(key("key.playerlist"), down.contains(Button.VIEW));
-        if (pressed(Button.DOWN) && !throwing()) ClientHud.cycleSlot(1);
-        grenade(mc, player);
+        if (pressed(Button.DOWN) && !Throwing.busy()) ClientHud.cycleSlot(1);
     }
 
     private static void toggle(Minecraft mc, Set<Button> now) {
@@ -163,54 +155,6 @@ public final class PadControls {
         }
     }
 
-    /** Takes the grenade out, cooks it while the button is held, throws it and goes back to the gun. */
-    private static void grenade(Minecraft mc, LocalPlayer player) {
-        Inventory inventory = player.getInventory();
-        KeyMapping attack = mc.options.keyAttack;
-        GunInfo.Source guns = ClientHud.guns();
-        if (grenade != Grenade.NONE && inventory.selected != grenadeSlot) {
-            // Picked something else meanwhile.
-            hold(attack, false);
-            grenade = Grenade.NONE;
-        }
-        grenadeTicks++;
-        switch (grenade) {
-            case NONE -> {
-                Button button = pressed(Button.RB) ? Button.RB : pressed(Button.LB) ? Button.LB : null;
-                if (button == null) return;
-                int slot = guns.grenadeSlot(player, button == Button.RB);
-                if (slot < 0) return;
-                grenadeButton = button;
-                gunSlot = inventory.selected;
-                inventory.selected = grenadeSlot = slot;
-                grenadeTicks = 0;
-                grenade = Grenade.DRAW;
-            }
-            case DRAW -> {
-                if (grenadeTicks < guns.grenadeDrawTicks(player) + DRAW_SLACK) return;
-                hold(attack, true);
-                grenadeTicks = 0;
-                grenade = Grenade.COOK;
-            }
-            case COOK -> {
-                if (grenadeTicks < 2 || down.contains(grenadeButton)) return;
-                hold(attack, false);
-                // Let go early, it still finishes pulling the pin first.
-                grenadeTicks = Math.min(0, grenadeTicks - guns.grenadePinTicks(player));
-                grenade = Grenade.THROW;
-            }
-            case THROW -> {
-                if (grenadeTicks >= guns.grenadeThrowTicks(player) + DRAW_SLACK) endGrenade(inventory);
-            }
-        }
-    }
-
-    private static void endGrenade(Inventory inventory) {
-        hold(Minecraft.getInstance().options.keyAttack, false);
-        if (inventory.selected == grenadeSlot) inventory.selected = gunSlot;
-        grenade = Grenade.NONE;
-    }
-
     private static boolean pressed(Button button) {
         return down.contains(button) && !before.contains(button);
     }
@@ -236,9 +180,6 @@ public final class PadControls {
         HELD.clear();
         KeyMapping dive = key("key.technicamove.dive");
         if (dive != null && STANCE.diveHeld) dive.setDown(false);
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && throwing()) endGrenade(player.getInventory());
-        grenade = Grenade.NONE;
         STANCE.reset(false);
         STALE.clear();
         down.clear();

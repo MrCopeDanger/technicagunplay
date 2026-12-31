@@ -28,6 +28,7 @@ Operators can use `/hud on PLAYER` and `/hud off PLAYER`. The `` ` `` key turns 
 |---|---|---|---|
 | Move | W A S D | Weapon 1 to 5 | 1 to 5, or the wheel |
 | Sprint, tac sprint | Left Shift | Other gun | X |
+| Lethal grenade: hold to cook, let go to throw | G | Tactical grenade: hold, let go to throw | H |
 | Crouch, slide | C | Interact | F |
 | Dive, prone | Left Ctrl | Reload | R |
 | Jump | Space | Fire mode | B |

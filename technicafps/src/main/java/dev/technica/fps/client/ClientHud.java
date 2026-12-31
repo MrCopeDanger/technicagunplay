@@ -89,6 +89,7 @@ public final class ClientHud {
         LocalPlayer player = mc.player;
         if (player == null) return;
         PadControls.tick(mc, player);
+        Throwing.tick(mc, player);
         while (CombatKeys.TOGGLE.consumeClick()) if (state.available()) FpsNetwork.sendSwitch(!state.active());
         if (!state.active()) return;
 
@@ -123,7 +124,7 @@ public final class ClientHud {
 
     static void onTickEnd(ClientTickEvent.Post event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || PadControls.throwing()) return;
+        if (player == null || Throwing.busy()) return;
         Inventory inventory = player.getInventory();
         LAST.held(inventory.selected, i -> guns.isGun(inventory.getItem(i)));
     }
