@@ -56,6 +56,11 @@ public final class NtglGuns implements GunInfo.Source {
                 AimingHandler.get().isZooming());
     }
 
+    @Override
+    public boolean isGun(ItemStack stack) {
+        return WeaponModifierHelper.isWeaponItem(stack) && !(stack.getItem() instanceof IThrowable);
+    }
+
     private static boolean canReload(WeaponData data, int ammo, int max, int reserve) {
         return ammo < max && reserve != 0 && !WeaponStateHelper.isAmmoIgnored(data);
     }

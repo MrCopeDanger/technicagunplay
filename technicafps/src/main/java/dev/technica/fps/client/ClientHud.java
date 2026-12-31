@@ -38,7 +38,7 @@ public final class ClientHud {
     static float spread, lastSpread;
     static long hitTime = -10_000, killTime = -10_000;
     static final List<Hurt> HURTS = new ArrayList<>();
-    private static int slot, lastSlot;
+    private static final LastWeapon LAST = new LastWeapon();
 
     public static HudState state() { return state; }
     static void setGuns(GunInfo.Source source) { guns = source; }
@@ -60,6 +60,7 @@ public final class ClientHud {
         PadControls.stop();
         state = HudState.NONE;
         HURTS.clear();
+        LAST.reset();
         gun = null;
     }
 
@@ -93,9 +94,7 @@ public final class ClientHud {
 
         Inventory inventory = player.getInventory();
         while (CombatKeys.SWAP.consumeClick()) {
-            // Right after joining there is no last weapon.
-            if (lastSlot == inventory.selected) cycleSlot(1);
-            else inventory.selected = lastSlot;
+            inventory.selected = LAST.next(inventory.selected, i -> guns.isGun(inventory.getItem(i)), i -> !inventory.getItem(i).isEmpty());
         }
         while (CombatKeys.INTERACT.consumeClick()) interact(mc, player);
 
@@ -124,9 +123,9 @@ public final class ClientHud {
 
     static void onTickEnd(ClientTickEvent.Post event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || PadControls.throwing() || player.getInventory().selected == slot) return;
-        lastSlot = slot;
-        slot = player.getInventory().selected;
+        if (player == null || PadControls.throwing()) return;
+        Inventory inventory = player.getInventory();
+        LAST.held(inventory.selected, i -> guns.isGun(inventory.getItem(i)));
     }
 
     /** What right click does to a block or entity, without aiming or using the thing in hand first. True if it did something. */

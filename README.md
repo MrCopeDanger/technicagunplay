@@ -27,7 +27,7 @@ Operators can use `/hud on PLAYER` and `/hud off PLAYER`. The `` ` `` key turns 
 | Action | Key | Action | Key |
 |---|---|---|---|
 | Move | W A S D | Weapon 1 to 5 | 1 to 5, or the wheel |
-| Sprint, tac sprint | Left Shift | Last weapon | X |
+| Sprint, tac sprint | Left Shift | Other gun | X |
 | Crouch, slide | C | Interact | F |
 | Dive, prone | Left Ctrl | Reload | R |
 | Jump | Space | Fire mode | B |
@@ -50,8 +50,8 @@ Change them in Options > Controls > Key Binds. Change the look in Mods > Technic
 | RT / LT | R2 / L2 | Shoot / aim |
 | A | Cross | Jump, stand up |
 | B | Circle | Crouch. While sprinting: tap to slide, hold to dive |
-| X | Square | Tap to reload, hold to interact |
-| Y | Triangle | Last weapon |
+| X | Square | Tap to reload, hold to interact or take a gun |
+| Y | Triangle | Other gun |
 | RB / LB | R1 / L1 | Lethal / tactical grenade from the hotbar. Hold to cook, let go to throw |
 | L3 | L3 | Sprint, again for tac sprint |
 | R3 | R3 | Melee, with any gun |

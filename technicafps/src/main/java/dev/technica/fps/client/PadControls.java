@@ -15,6 +15,7 @@ import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 /**
@@ -43,6 +44,9 @@ public final class PadControls {
     private static final Set<KeyMapping> HELD = new HashSet<>();
     private static final PadStance STANCE = new PadStance();
     private static int interactTicks = -1;
+    /** Another mod's use for interact. */
+    private static BooleanSupplier elseThere = () -> false;
+    private static Runnable elseAction = () -> {};
 
     private static Grenade grenade = Grenade.NONE;
     private static Button grenadeButton;
@@ -50,6 +54,11 @@ public final class PadControls {
 
     public static void setPad(Pad p) { pad = p; }
     public static void setMoves(Function<LocalPlayer, String> source) { moves = source; }
+
+    public static void setInteract(BooleanSupplier there, Runnable action) {
+        elseThere = there;
+        elseAction = action;
+    }
 
     public static boolean swapped() {
         return CombatKeys.swapped() && FpsConfig.CONTROLLER_LAYOUT.get();
@@ -138,7 +147,8 @@ public final class PadControls {
     /** A tap reloads, a hold interacts. With nothing there to interact with, both reload. */
     private static void reloadOrInteract(Minecraft mc, LocalPlayer player) {
         if (pressed(Button.X)) {
-            if (ClientHud.gun == null) click(CombatKeys.INTERACT);
+            if (elseThere.getAsBoolean()) interactTicks = 0;
+            else if (ClientHud.gun == null) click(CombatKeys.INTERACT);
             else if (mc.hitResult == null || mc.hitResult.getType() == HitResult.Type.MISS) click(CombatKeys.RELOAD);
             else interactTicks = 0;
         }
@@ -147,7 +157,8 @@ public final class PadControls {
             click(CombatKeys.RELOAD);
             interactTicks = -1;
         } else if (++interactTicks > INTERACT_TICKS) {
-            if (!ClientHud.interact(mc, player)) click(CombatKeys.RELOAD);
+            if (elseThere.getAsBoolean()) elseAction.run();
+            else if (!ClientHud.interact(mc, player)) click(CombatKeys.RELOAD);
             interactTicks = -1;
         }
     }

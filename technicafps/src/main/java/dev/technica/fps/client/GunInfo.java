@@ -2,6 +2,7 @@ package dev.technica.fps.client;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * What the HUD shows about the gun in hand. Filled in by a gun mod's adapter.
@@ -17,6 +18,9 @@ public record GunInfo(int ammo, int maxAmmo, int reserve, int leftAmmo, int left
     public interface Source {
         /** Null when the player holds no gun this source knows. */
         GunInfo read(LocalPlayer player);
+
+        /** A weapon to switch to. Grenades have their own buttons and don't count. */
+        default boolean isGun(ItemStack stack) { return false; }
 
         /** Starts reloading the gun in hand, or the one in the other hand. */
         default void reload(LocalPlayer player, boolean other) {}
