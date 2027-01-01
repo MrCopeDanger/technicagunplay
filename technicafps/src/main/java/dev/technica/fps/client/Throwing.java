@@ -1,5 +1,6 @@
 package dev.technica.fps.client;
 
+import dev.technica.fps.api.GrenadeApi;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -7,7 +8,7 @@ import net.minecraft.world.entity.player.Inventory;
 
 /**
  * One button throws a grenade from the hotbar: takes it out, cooks it while the button is held, throws it and goes back to the gun.
- * The same for the keyboard and a controller.
+ * The same for the keyboard and a controller. Another mod may do it instead, see GrenadeApi.
  */
 final class Throwing {
     /** Drawing a grenade is timed by the server, so leave it some slack. */
@@ -40,6 +41,7 @@ final class Throwing {
         switch (step) {
             case NONE -> {
                 if (!lethalPressed && !tacticalPressed) return;
+                if (GrenadeApi.thrower().pressed(lethalPressed)) return;
                 int found = guns.grenadeSlot(player, lethalPressed);
                 if (found < 0) return;
                 lethal = lethalPressed;

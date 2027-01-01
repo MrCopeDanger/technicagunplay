@@ -53,7 +53,7 @@ Change them in Options > Controls > Key Binds. Change the look in Mods > Technic
 | B | Circle | Crouch. While sprinting: tap to slide, hold to dive |
 | X | Square | Tap to reload, hold to interact or take a gun |
 | Y | Triangle | Other gun |
-| RB / LB | R1 / L1 | Lethal / tactical grenade from the hotbar. Hold to cook, let go to throw |
+| RB / LB | R1 / L1 | Lethal / tactical grenade from the hotbar. Hold to cook, let go to throw. Another mod can make it throw at once |
 | L3 | L3 | Sprint, again for tac sprint |
 | R3 | R3 | Melee, with any gun |
 | D-pad left / down | D-pad left / down | Fire mode / next item |
